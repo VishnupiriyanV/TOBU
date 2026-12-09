@@ -10,12 +10,17 @@ export default function PdfPage({ url, page = 1 }) {
   const [numPages, setNumPages] = useState(null);
   const [current, setCurrent] = useState(Math.max(1, Math.floor(page)));
   const [width, setWidth] = useState(null);
+  const [ratio, setRatio] = useState(612 / 792); // width / height, until the page reports its own
+  const [maxHeight, setMaxHeight] = useState(() => Math.round(window.innerHeight * 0.55));
   const boxRef = useRef(null);
 
   useEffect(() => {
     const ro = new ResizeObserver(([e]) => setWidth(Math.floor(e.contentRect.width)));
     if (boxRef.current) ro.observe(boxRef.current);
-    return () => ro.disconnect();
+    // A portrait slide at full width pushes the passage off screen: cap the page at 55% of the window.
+    const onResize = () => setMaxHeight(Math.round(window.innerHeight * 0.55));
+    window.addEventListener('resize', onResize);
+    return () => { ro.disconnect(); window.removeEventListener('resize', onResize); };
   }, []);
 
   return (
@@ -27,7 +32,13 @@ export default function PdfPage({ url, page = 1 }) {
           loading={<p className="pdf-msg">Loading slides…</p>}
           error={<p className="pdf-msg">Couldn't open this PDF.</p>}
         >
-          {numPages && <Page pageNumber={current} width={width || undefined} />}
+          {numPages && (
+            <Page
+              pageNumber={current}
+              width={width ? Math.floor(Math.min(width, maxHeight * ratio)) : undefined}
+              onLoadSuccess={(pg) => setRatio(pg.originalWidth / pg.originalHeight)}
+            />
+          )}
         </Document>
       </div>
       {numPages > 1 && (

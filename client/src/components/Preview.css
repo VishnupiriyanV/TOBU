@@ -79,6 +79,6 @@
 
 /* PDF */
 .pdf { display: flex; flex-direction: column; gap: var(--space-xs); }
-.pdf-box { min-height: 200px; outline: var(--rule-hair) solid var(--color-rule-2); outline-offset: -1px; background: var(--color-paper); }
+.pdf-box { display: flex; justify-content: center; min-height: 200px; outline: var(--rule-hair) solid var(--color-rule-2); outline-offset: -1px; background: var(--color-paper); }
 .pdf-msg { padding: var(--space-lg); color: var(--color-muted); font-size: var(--text-sm); }
 .pdf-nav { display: flex; align-items: center; justify-content: center; gap: var(--space-xs); color: var(--color-muted); font-size: var(--text-sm); }

@@ -8,6 +8,16 @@ const api = axios.create({
   headers: { 'Content-Type': 'application/json' },
 });
 
+// Any request that can't reach the backend tells the app at once,
+// so the status bar doesn't wait for its next poll.
+api.interceptors.response.use(
+  (res) => res,
+  (err) => {
+    if (!err.response) window.dispatchEvent(new Event('tobu:connection-lost'));
+    return Promise.reject(err);
+  },
+);
+
 // ── Unwrap envelope: { ok, data } → data ──
 const unwrap = (res) => res.data.data;
 
