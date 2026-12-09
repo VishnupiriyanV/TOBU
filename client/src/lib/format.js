@@ -2,7 +2,7 @@
 
 export const TYPE_META = {
   video: { icon: 'smart_display', label: 'Lecture', className: 'type-video' },
-  pdf:   { icon: 'slideshow',     label: 'Slides',  className: 'type-pdf' },
+  pdf:   { icon: 'picture_as_pdf',    label: 'Slides',  className: 'type-pdf' },
   note:  { icon: 'sticky_note_2', label: 'Notes',   className: 'type-note' },
 };
 

@@ -32,7 +32,7 @@ export default function StatusBar({ library }) {
       {stats.failed > 0 && !offline && (
         <span className="statusbar-failed">{stats.failed} failed</span>
       )}
-      <span className="statusbar-right">Offline · runs on this computer</span>
+      <span className="statusbar-right">Private · runs on this computer</span>
     </footer>
   );
 }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useOutletContext } from 'react-router-dom';
+import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
 import { searchHybrid } from '../api';
 import { TYPE_META, typeOf, baseName, folderName, locationLabel } from '../lib/format';
 import Preview from '../components/Preview';
@@ -42,6 +42,14 @@ export default function SearchPage() {
   const [selected, setSelected] = useState(null);
   const [showWeak, setShowWeak] = useState(false);
   const inputRef = useRef(null);
+  const [params, setParams] = useSearchParams();
+
+  // Searches are linkable: #/?q=entropy runs on load
+  useEffect(() => {
+    const q = params.get('q');
+    if (q) { setQuery(q); runSearch(q); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // "/" focuses search from anywhere
   useEffect(() => {
@@ -70,6 +78,7 @@ export default function SearchPage() {
       });
       setResults(data.items || []);
       setLastQuery(q.trim());
+      setParams({ q: q.trim() }, { replace: true });
     } catch (err) {
       setResults(null);
       setError(

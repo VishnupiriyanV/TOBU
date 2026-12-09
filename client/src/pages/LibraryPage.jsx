@@ -159,7 +159,12 @@ export default function LibraryPage() {
                   return (
                     <li key={file.file_path} className="file-row">
                       <span className={`material-symbols-outlined ${meta.className}`}>{meta.icon}</span>
-                      <span className="file-name" title={file.file_path}>{file.file_name}</span>
+                      <span className="file-name" title={file.file_path}>
+                        {file.file_name}
+                        {file.state === 'failed' && file.error_message && (
+                          <small className="file-error">{file.error_message}</small>
+                        )}
+                      </span>
                       <span className="file-meta">{t === 'video' ? formatDuration(file.duration_seconds) : meta.label}</span>
                       <FileState
                         file={file}

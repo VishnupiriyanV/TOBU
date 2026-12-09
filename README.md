@@ -2,9 +2,9 @@
 
 #  TOBU
 
-### Your Personal Multimodal Knowledge Vault
+### Search everything your lecturer said
 
-*Drop in videos, PDFs, and notes. Ask anything. Get exact answers with timestamps.*
+*Lecture recordings, slides and notes in one offline library. Ask a question and jump to the exact moment in the video or the page in the slides.*
 
 [![Python](https://img.shields.io/badge/Python-3.10%2B-blue?style=flat-square&logo=python)](https://python.org)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115%2B-009688?style=flat-square&logo=fastapi)](https://fastapi.tiangolo.com)
@@ -14,30 +14,41 @@
 
 </div>
 
----
-
-## What Is TOBU?
-
-TOBU is a **fully offline desktop application** that turns your personal archive of videos, PDFs, and plain-text notes into a searchable, queryable knowledge base,no cloud, no subscriptions, no data leaving your machine.
-
-Drop a lecture recording into the vault. Ask *"what did they say about gradient descent?"* and TOBU will surface the exact transcript segment with a timestamp, along with the visual frame from that moment.
-
-**Why it matters:** Most personal knowledge tools index filenames and metadata. TOBU indexes *what's inside* : speech, visual content, and text and retrieves it semantically. It bridges the gap between "I know I watched something about this" and actually finding it.
+![Searching a course for "gradient descent": a lecture at 12:31, a slide on page 7 and a note](docs/search.png)
 
 ---
 
-## Feature Overview
+## Why
 
-| Category | Capability |
+Revising from recorded lectures is slow. You remember *that* the professor explained something, not *when*, so you scrub through 90-minute videos. Ctrl+F doesn't work on video, and keyword search misses explanations that use different words.
+
+TOBU transcribes every lecture on your own machine, indexes the slides and notes next to it, and searches all of it by meaning. Results link straight to the timestamp or page.
+
+## What it does
+
+- **Ask in plain language.** "where was backprop explained?" finds the passage even if the lecturer said "propagating the error backwards".
+- **Jump to the moment.** Video results play from the matched timestamp. Slide results open on the matched page.
+- **One library per course.** Add a folder; TOBU picks up `.mp4 .mkv .avi .mov .webm`, `.pdf`, `.md` and `.txt` files and shows indexing progress per file.
+- **Filter** by lectures, slides or notes, and by course.
+- **Copy quote with source.** Copies the passage with `file (12:31)`, ready for your notes.
+- **Private.** Every model runs locally. Nothing leaves your computer, and it works offline once models are downloaded.
+
+![The Library: courses, files and live indexing progress](docs/library.png)
+
+<sub>Screenshots use demo data.</sub>
+
+## How it works
+
+| Stage | Tech |
 |---|---|
-|  **Video** | Speech-to-text transcription (Whisper), CLIP frame embeddings, thumbnail extraction |
-|  **Documents** | PDF page-level extraction (PyMuPDF), Markdown / `.txt` paragraph chunking |
-|  **Search** | Hybrid semantic + keyword search with Reciprocal Rank Fusion (RRF) |
-|  **Summarization** | Auto-generated summaries via DistilBART for every indexed file |
-|  **Watch Folder** | Drop files in; auto-detection, debounced stability checks, auto-enqueue |
-|  **Desktop App** | Electron shell + PyInstaller backend — single installer, zero runtime deps |
-| **Job Queue** | SQLite-backed job queue with retry logic, progress tracking, and cancellation |
-|  **Privacy First** | 100% local inference. All models run on-device. |
+| Speech to text with timestamps | Faster-Whisper `distil-large-v3`, VAD-filtered |
+| Slides and notes | PyMuPDF page extraction, paragraph chunking for Markdown/TXT |
+| Semantic search | `all-MiniLM-L6-v2` embeddings in LanceDB |
+| Keyword search | SQLite FTS5 |
+| Ranking | Reciprocal Rank Fusion of semantic + keyword results |
+| Video frames | CLIP `ViT-B-32` frame embeddings |
+| Job queue | SQLite-backed queue with retries, progress and crash recovery; watchdog file watcher |
+| App | FastAPI backend, React + Vite UI, Electron shell, PyInstaller bundle |
 
 ---
 
@@ -73,7 +84,7 @@ Drop a lecture recording into the vault. Ask *"what did they say about gradient 
 └───────────────────────────────────────────────────────────────┘
 ┌─────────────────────────────────────────────────────────────┐
 │             React Frontend (client/ — Vite + JSX)           │
-│   Search · Jobs · Ingest · System panels                    │
+│   Search · Library                                          │
 └─────────────────────────────────────────────────────────────┘
 ```
 
@@ -185,7 +196,7 @@ This will:
 3. Bundle the Python backend with PyInstaller
 4. Package everything into a desktop installer via `electron-builder`
 
-The output installer will be in `desktop/release/`.
+The output installer will be in `release/`.
 
 ---
 
@@ -211,7 +222,7 @@ curl http://127.0.0.1:8000/api/v1/health
 cp my_video.mp4 watch/
 
 # Or POST directly to the ingest API
-curl -X POST http://127.0.0.1:8000/api/v1/ingest \
+curl -X POST http://127.0.0.1:8000/api/v1/ingest/file \
   -H "Content-Type: application/json" \
   -d '{"file_path": "/absolute/path/to/my_video.mp4"}'
 ```
@@ -219,7 +230,9 @@ curl -X POST http://127.0.0.1:8000/api/v1/ingest \
 ### Query the Search API
 
 ```bash
-curl "http://127.0.0.1:8000/api/v1/search?q=gradient+descent&limit=5"
+curl -X POST http://127.0.0.1:8000/api/v1/search/hybrid \
+  -H "Content-Type: application/json" \
+  -d '{"query": "gradient descent", "limit": 5}'
 ```
 
 ---
@@ -303,23 +316,21 @@ The backend exposes a versioned REST API at `http://127.0.0.1:8000/api/v1/`.
 
 | Method | Endpoint | Description |
 |---|---|---|
-| `GET` | `/health` | Health check (DB reachability) |
-| `GET` | `/system/status` | System info, job counts, model states |
-| `GET` | `/system/models/status` | Per-model download status |
-| `POST` | `/system/models/download` | Trigger background model download |
-| `GET` | `/system/onboarding-status` | Check if first-launch setup is complete |
-| `POST` | `/system/onboarding-completed` | Mark onboarding finished |
-| `GET` | `/system/file-tree` | Directory tree of the watch folder |
-| `GET` | `/system/browse-file` | Open native OS file picker |
-| `GET` | `/system/browse-folder` | Open native OS folder picker |
-| `DELETE` | `/system/workspace-folder` | Remove folder from index (disk untouched) |
-| `POST` | `/system/cancel-indexing` | Cancel queued jobs for a folder |
-| `GET` | `/system/integrity` | Run DB integrity check |
-| `POST` | `/system/backup` | Create a labeled backup |
-| `GET` | `/search` | Hybrid search (`q`, `limit`, `source_types`, `date_from`, `date_to`) |
-| `POST` | `/ingest` | Manually enqueue a file for indexing |
-| `GET` | `/jobs` | List all indexing jobs with status + progress |
-| `GET` | `/media/{id}` | Fetch full transcript and metadata for a file |
+| `POST` | `/search/hybrid` | Hybrid search. Body: `query`, `limit`, `source_types` (`video`/`pdf`/`note`), `folders`, `date_from`, `date_to`, `min_score` |
+| `POST` | `/search/semantic?query=` | Semantic-only search |
+| `POST` | `/search/keyword?query=` | FTS5 keyword-only search |
+| `GET` | `/library` | Every indexed or queued file with its state, grouped by folder |
+| `POST` | `/ingest/file` | Queue one file (`file_path`; type inferred from extension) |
+| `POST` | `/ingest/folder` | Queue every supported file in a folder (`folder_path`, `recursive`) |
+| `POST` | `/ingest/reindex` | Drop a file's index and queue it again |
+| `DELETE` | `/ingest/file?file_path=` | Remove a file from the index (disk untouched) |
+| `DELETE` | `/system/workspace-folder` | Remove a whole folder from the index (disk untouched) |
+| `GET` | `/jobs/` | Indexing jobs with status and progress |
+| `POST` | `/jobs/{id}/retry` · `/jobs/{id}/cancel` | Retry a failed job, cancel a queued one |
+| `GET` | `/media/serve?file_path=` | Stream an indexed file to the player |
+| `GET` | `/media/{id}` · `/media/{id}/segments` | File metadata and transcript segments |
+| `GET` | `/health` · `/system/status` | Health and queue stats |
+| `GET` | `/system/models/status` · `POST /system/models/download` | Model download state |
 
 All responses follow a consistent envelope:
 ```json
@@ -349,7 +360,7 @@ TOBU/
 │       └── requirements.txt
 ├── client/                       # React + Vite frontend
 │   └── src/
-│       ├── pages/                # Search, Jobs, Ingest, System
+│       ├── pages/                # Search, Library
 │       └── components/
 ├── desktop/                      # Electron shell
 │   ├── main.js                   # Spawns backend, loads UI
@@ -369,10 +380,10 @@ TOBU/
 
 ### Near-Term
 - [ ] **Multi-vault support** — manage multiple named watch folders independently
-- [ ] **In-app playback** — click a transcript segment to jump to that timestamp in an embedded video player
+- [x] **In-app playback** — click a transcript segment to jump to that timestamp in an embedded video player
 - [ ] **Visual search from image** — drag-and-drop an image to find visually similar frames across all indexed videos
-- [ ] **Re-index on demand** — force re-processing of a file even when hash is unchanged
-- [ ] **Search filters in UI** — expose source type, date range, and folder filters in the frontend
+- [x] **Re-index on demand** — force re-processing of a file even when hash is unchanged
+- [x] **Search filters in UI** — expose source type, date range, and folder filters in the frontend
 
 ### Medium-Term
 - [ ] **Audio file support** — index `.mp3`, `.m4a`, `.wav` without video

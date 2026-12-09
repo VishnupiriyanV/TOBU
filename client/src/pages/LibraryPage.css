@@ -95,6 +95,7 @@
 .file-row .material-symbols-outlined { font-size: 18px; }
 
 .file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-error { display: block; color: var(--danger); font-size: var(--fs-xs); overflow: hidden; text-overflow: ellipsis; }
 .file-meta { color: var(--text-faint); font-size: var(--fs-xs); }
 
 .file-actions {
