@@ -1,0 +1,24 @@
+.statusbar {
+  height: 28px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-1);
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
+.statusbar-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.statusbar-failed { color: var(--danger); }
+.statusbar-right { margin-left: auto; color: var(--text-faint); white-space: nowrap; }
+
+.statusbar-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.statusbar-dot--ok   { background: var(--ok); }
+.statusbar-dot--busy { background: var(--warn); animation: pulse 1.6s ease-in-out infinite; }
+.statusbar-dot--err  { background: var(--danger); }
+.statusbar-dot--idle { background: var(--text-faint); }
+
+@keyframes pulse { 50% { opacity: 0.35; } }

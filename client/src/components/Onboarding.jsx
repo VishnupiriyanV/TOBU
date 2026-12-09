@@ -1,165 +1,115 @@
-import React, { useState, useEffect } from 'react';
-import { API_BASE } from '../api';
+import { useEffect, useState } from 'react';
+import { API_BASE, browseFolder, ingestFolder, setOnboardingCompleted } from '../api';
 import './Onboarding.css';
 
-const Onboarding = ({ onComplete }) => {
+const MODELS = [
+  { key: 'semantic', label: 'Search model', note: 'understands your questions' },
+  { key: 'visual', label: 'Vision model', note: 'understands video frames' },
+  { key: 'summarizer', label: 'Summary model', note: 'summarises each file' },
+];
+
+export default function Onboarding({ onComplete }) {
   const [step, setStep] = useState(1);
-  const [modelStatus, setModelStatus] = useState({ semantic: false, visual: false, summarizer: false });
-  const [isDownloading, setIsDownloading] = useState(false);
-  const [watchFolder, setWatchFolder] = useState('');
+  const [models, setModels] = useState({});
+  const [downloading, setDownloading] = useState(false);
+  const [folder, setFolder] = useState('');
+  const [error, setError] = useState(null);
 
   useEffect(() => {
     let alive = true;
     const poll = () =>
       fetch(`${API_BASE}/system/models/status`)
-        .then((res) => res.json())
-        .then((data) => { if (alive && data.ok) setModelStatus(data.data); })
-        .catch((err) => console.error('Failed to fetch model status', err));
+        .then((r) => r.json())
+        .then((d) => { if (alive && d.ok) setModels(d.data); })
+        .catch(() => {});
     const first = setTimeout(poll, 0);
-    const interval = setInterval(poll, 3000);
-    return () => { alive = false; clearTimeout(first); clearInterval(interval); };
+    const id = setInterval(poll, 3000);
+    return () => { alive = false; clearTimeout(first); clearInterval(id); };
   }, []);
 
-  const handleDownloadModels = async () => {
-    setIsDownloading(true);
-    try {
-      await fetch(`${API_BASE}/system/models/download`, { method: 'POST' });
-    } catch (err) {
-      console.error('Failed to start download', err);
-    }
+  const allReady = MODELS.every((m) => models[m.key]);
+
+  const download = async () => {
+    setDownloading(true);
+    await fetch(`${API_BASE}/system/models/download`, { method: 'POST' }).catch(() => setDownloading(false));
   };
 
-  const handleBrowseFolder = async () => {
-    try {
-      const res = await fetch(`${API_BASE}/system/browse-folder`);
-      const data = await res.json();
-      if (data.ok && data.data.path) {
-        setWatchFolder(data.data.path);
-      }
-    } catch (err) {
-      console.error('Failed to browse folder', err);
-    }
+  const pickFolder = async () => {
+    const { path } = await browseFolder().catch(() => ({}));
+    if (path) setFolder(path);
   };
 
-  const handleFinish = async () => {
+  const finish = async () => {
+    setError(null);
     try {
-      await fetch(`${API_BASE}/system/onboarding-completed`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ completed: true }),
-      });
+      if (folder) await ingestFolder(folder, true);
+      await setOnboardingCompleted();
       onComplete();
     } catch (err) {
-      console.error('Failed to complete onboarding', err);
+      setError(err.response?.data?.error?.message || err.message);
     }
   };
 
-  const allModelsReady = modelStatus.semantic && modelStatus.visual && modelStatus.summarizer;
-
   return (
-    <div className="onboarding-overlay">
-      <div className="onboarding-card">
-        <div className="onboarding-header">
-          <div className="logo">TOBU</div>
-          <div className="step-indicator">Step {step} of 4</div>
+    <div className="onb-overlay">
+      <div className="onb-card">
+        <div className="onb-steps">
+          {[1, 2, 3].map((n) => <span key={n} className={n <= step ? 'on' : ''} />)}
         </div>
 
         {step === 1 && (
-          <div className="onboarding-step fade-in">
-            <h1>Welcome to TOBU</h1>
-            <p>The ultimate multimodal knowledge vault. Let's get you set up in a few seconds.</p>
-            <div className="benefit-list">
-              <div className="benefit-item">
-                <span className="icon">🔍</span>
-                <div>
-                  <h3>Semantic Search</h3>
-                  <p>Find what you need by meaning, not just keywords.</p>
-                </div>
-              </div>
-              <div className="benefit-item">
-                <span className="icon">🧠</span>
-                <div>
-                  <h3>Local AI</h3>
-                  <p>Your data stays on your machine. Private and secure.</p>
-                </div>
-              </div>
-            </div>
-            <button className="primary-btn" onClick={() => setStep(2)}>Get Started</button>
-          </div>
+          <>
+            <h1>Find anything your lecturer said</h1>
+            <p>TOBU turns your lecture recordings, slides and notes into one searchable library. Ask a question and jump straight to the moment in the video or the page in the slides.</p>
+            <ul className="onb-points">
+              <li><span className="material-symbols-outlined">smart_display</span>Transcribes lectures and links every sentence to its timestamp</li>
+              <li><span className="material-symbols-outlined">manage_search</span>Searches by meaning, so you don't need the exact words</li>
+              <li><span className="material-symbols-outlined">lock</span>Runs on this computer. Nothing is uploaded.</li>
+            </ul>
+            <button className="btn btn--primary onb-next" onClick={() => setStep(2)}>Get started</button>
+          </>
         )}
 
         {step === 2 && (
-          <div className="onboarding-step fade-in">
-            <h1>AI Model Setup</h1>
-            <p>TOBU uses lightweight local models for indexing and search. We need to ensure they are downloaded.</p>
-            
-            <div className="model-list">
-              <div className={`model-item ${modelStatus.semantic ? 'ready' : 'missing'}`}>
-                <span>Semantic Model (Text)</span>
-                <span className="status">{modelStatus.semantic ? 'Ready' : 'Missing'}</span>
-              </div>
-              <div className={`model-item ${modelStatus.visual ? 'ready' : 'missing'}`}>
-                <span>Visual Model (CLIP)</span>
-                <span className="status">{modelStatus.visual ? 'Ready' : 'Missing'}</span>
-              </div>
-              <div className={`model-item ${modelStatus.summarizer ? 'ready' : 'missing'}`}>
-                <span>Summarization Model</span>
-                <span className="status">{modelStatus.summarizer ? 'Ready' : 'Missing'}</span>
-              </div>
-            </div>
-
-            {!allModelsReady && !isDownloading && (
-              <button className="primary-btn" onClick={handleDownloadModels}>Download Models</button>
+          <>
+            <h1>Download the AI models</h1>
+            <p>One-time download of about 1.5 GB. After that TOBU works fully offline.</p>
+            <ul className="onb-models">
+              {MODELS.map((m) => (
+                <li key={m.key}>
+                  <span className={`material-symbols-outlined ${models[m.key] ? 'ok' : ''}`}>
+                    {models[m.key] ? 'check_circle' : downloading ? 'downloading' : 'radio_button_unchecked'}
+                  </span>
+                  <span>{m.label} <small>{m.note}</small></span>
+                </li>
+              ))}
+            </ul>
+            {allReady ? (
+              <button className="btn btn--primary onb-next" onClick={() => setStep(3)}>Continue</button>
+            ) : (
+              <button className="btn btn--primary onb-next" onClick={download} disabled={downloading}>
+                {downloading ? 'Downloading… this can take a few minutes' : 'Download models'}
+              </button>
             )}
-            {isDownloading && !allModelsReady && (
-              <div className="downloading-state">
-                <div className="loader"></div>
-                <p>Downloading models in background... This may take a minute.</p>
-              </div>
-            )}
-            {allModelsReady && (
-              <div className="success-message">
-                <p>✅ All models are ready!</p>
-                <button className="primary-btn" onClick={() => setStep(3)}>Continue</button>
-              </div>
-            )}
-          </div>
+          </>
         )}
 
         {step === 3 && (
-          <div className="onboarding-step fade-in">
-            <h1>Where's your vault?</h1>
-            <p>Select a folder where you store your media, notes, and documents. TOBU will watch this folder for changes.</p>
-            
-            <div className="folder-selector">
-              <input type="text" readOnly value={watchFolder} placeholder="Select a folder..." />
-              <button className="secondary-btn" onClick={handleBrowseFolder}>Browse</button>
-            </div>
-
-            <button 
-              className="primary-btn" 
-              disabled={!watchFolder} 
-              onClick={() => setStep(4)}
-            >
-              Continue
+          <>
+            <h1>Add your first course</h1>
+            <p>Pick a folder with one course's lecture videos, slides and notes. You can add more courses later from the Library.</p>
+            <button className="onb-folder" onClick={pickFolder}>
+              <span className="material-symbols-outlined">folder_open</span>
+              {folder || 'Choose a folder…'}
             </button>
-          </div>
-        )}
-
-        {step === 4 && (
-          <div className="onboarding-step fade-in">
-            <h1>Ready to Roll!</h1>
-            <p>You're all set. TOBU will now begin indexing your files. This happens entirely in the background.</p>
-            <div className="final-check">
-              <p>📍 Location: <code>{watchFolder}</code></p>
-              <p>🤖 Models: <code>Optimized (Local)</code></p>
+            {error && <div className="error-banner">{error}</div>}
+            <div className="onb-row">
+              <button className="btn btn--ghost" onClick={finish}>Skip for now</button>
+              <button className="btn btn--primary" onClick={finish} disabled={!folder}>Start indexing</button>
             </div>
-            <button className="primary-btn finish-btn" onClick={handleFinish}>Enter TOBU</button>
-          </div>
+          </>
         )}
       </div>
     </div>
   );
-};
-
-export default Onboarding;
+}

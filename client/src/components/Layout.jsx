@@ -1,37 +1,20 @@
-import { useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import Sidebar from './Sidebar';
-import ExplorerPanel from './ExplorerPanel';
-import MediaPlayerPanel from './MediaPlayerPanel';
-import Header from './Header';
-import Footer from './Footer';
+import StatusBar from './StatusBar';
+import useLibrary from '../lib/useLibrary';
 import './Layout.css';
 
 export default function Layout() {
-  const [isExplorerOpen, setIsExplorerOpen] = useState(true);
-  const [activeMediaFile, setActiveMediaFile] = useState(null);
+  const library = useLibrary();
   return (
     <div className="app-shell">
-      <Sidebar 
-        onToggleExplorer={() => setIsExplorerOpen(!isExplorerOpen)}
-        isExplorerOpen={isExplorerOpen}
-      />
-      <ExplorerPanel 
-        isOpen={isExplorerOpen} 
-        onSelectMedia={setActiveMediaFile} 
-        activeMediaFile={activeMediaFile} 
-      />
+      <Sidebar />
       <div className="app-main">
-        <Header />
         <main className="app-content">
-          <Outlet />
+          <Outlet context={library} />
         </main>
-        <Footer />
+        <StatusBar library={library} />
       </div>
-      <MediaPlayerPanel 
-        file={activeMediaFile} 
-        onClose={() => setActiveMediaFile(null)} 
-      />
     </div>
   );
 }

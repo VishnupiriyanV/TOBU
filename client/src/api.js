@@ -64,6 +64,18 @@ export const getMediaServeUrl = (filePath) =>
 export const openMediaNative = (filePath) =>
   api.post('/media/open', { file_path: filePath }).then(unwrap);
 
+// ── Library ──
+export const getLibrary = () =>
+  api.get('/library').then(unwrap);
+
+// Removes a folder's files from the index. Files on disk are never touched.
+export const removeFolder = (folderPath) =>
+  api.delete('/system/workspace-folder', { data: { folder_path: folderPath } }).then((res) => res.data);
+
+// ── Onboarding ──
+export const setOnboardingCompleted = () =>
+  api.post('/system/onboarding-completed', { completed: true }).then(unwrap);
+
 // ── System ──
 export const getHealth = () =>
   api.get('/health').then(unwrap);

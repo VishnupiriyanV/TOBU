@@ -226,7 +226,8 @@ def _passes_filters(item, source_types, folder_prefixes, date_from_dt, date_to_d
 
     if folder_prefixes:
         p = os.path.abspath(item.get("file_path", ""))
-        if not any(p.startswith(prefix) for prefix in folder_prefixes):
+        # Match whole folder names: "/c/ML" must not match "/c/ML2/..."
+        if not any(p == prefix or p.startswith(prefix.rstrip(os.sep) + os.sep) for prefix in folder_prefixes):
             return False
 
     added_dt = _parse_date(item.get("added_at"))
