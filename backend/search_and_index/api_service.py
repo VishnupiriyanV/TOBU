@@ -85,6 +85,7 @@ def search_keyword(query: str) -> List[Dict[str, Any]]:
     return [normalize_result_item(r) for r in results]
 
 def ingest_file(file_path: str, source_type: Optional[str] = None, max_retries: int = 3) -> Dict[str, Any]:
+    source_type = source_type or sql_database._source_type_for(file_path)
     job_id, created = sql_database.enqueue_job(file_path, source_type, max_retries)
     return {"job_id": job_id, "created": created}
 
@@ -98,7 +99,8 @@ def ingest_folder(folder_path: str, recursive: bool = True) -> Dict[str, int]:
             continue
         for file in files:
             if os.path.splitext(file)[1].lower() in supported_exts:
-                _, created = sql_database.enqueue_job(os.path.join(root, file))
+                path = os.path.join(root, file)
+                _, created = sql_database.enqueue_job(path, sql_database._source_type_for(path))
                 if created: queued_count += 1
                 else: skipped_count += 1
     
@@ -148,3 +150,7 @@ def get_app_setting(key: str, default: Any = None) -> Any:
 
 def set_app_setting(key: str, value: Any):
     sql_database.set_setting(key, value)
+
+
+def get_library() -> List[Dict[str, Any]]:
+    return sql_database.list_library()

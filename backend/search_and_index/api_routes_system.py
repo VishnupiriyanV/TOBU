@@ -43,6 +43,12 @@ async def get_health():
         )
     return {"ok": True, "data": status}
 
+@router.get("/library", response_model=EnvelopeSuccess)
+async def get_library():
+    """Indexed and in-progress files, grouped by folder (one folder ~ one course)."""
+    return {"ok": True, "data": {"folders": api_service.get_library()}}
+
+
 @router.get("/system/status", response_model=EnvelopeSuccess)
 async def get_system_status():
     return {"ok": True, "data": api_service.system_status()}

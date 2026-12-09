@@ -737,3 +737,80 @@ def set_setting(key, value):
             (key, str(value)),
         )
         connection.commit()
+
+def list_library():
+    """Every file TOBU knows about, with its latest job, grouped by parent folder.
+
+    A file shows up as soon as it is queued, so the Library can show progress
+    before indexing finishes.
+    """
+    with sqlite3.connect(DATABASE_PATH) as connection:
+        connection.row_factory = sqlite3.Row
+        media = {
+            r["file_path"]: dict(r)
+            for r in connection.execute(
+                """
+                SELECT id, file_path, file_name, source_type, duration_seconds,
+                       added_at, status
+                FROM media_files
+                """
+            )
+        }
+        jobs = {
+            r["file_path"]: dict(r)
+            for r in connection.execute(
+                """
+                SELECT j.id, j.file_path, j.source_type, j.status, j.stage,
+                       j.progress, j.error_message, j.updated_at
+                FROM indexing_jobs j
+                JOIN (SELECT file_path, MAX(id) AS id FROM indexing_jobs GROUP BY file_path) latest
+                  ON latest.id = j.id
+                """
+            )
+        }
+
+    files = []
+    for path in sorted(set(media) | set(jobs)):
+        m = media.get(path) or {}
+        j = jobs.get(path) or {}
+        job_status = j.get("status")
+        if job_status in ("queued", "running", "failed"):
+            state = job_status
+        elif m:
+            state = "indexed"
+        elif job_status == "done":
+            # "done" without a media row means the file was skipped as unchanged or had no content
+            state = "empty"
+        else:
+            state = job_status or "unknown"
+        files.append({
+            "file_path": path,
+            "file_name": m.get("file_name") or os.path.basename(path),
+            "folder": os.path.dirname(path),
+            "source_type": m.get("source_type") or j.get("source_type") or _source_type_for(path),
+            "duration_seconds": m.get("duration_seconds"),
+            "added_at": m.get("added_at"),
+            "media_id": m.get("id"),
+            "state": state,
+            "job_id": j.get("id"),
+            "stage": j.get("stage"),
+            "progress": j.get("progress"),
+            "error_message": j.get("error_message"),
+        })
+
+    folders = {}
+    for f in files:
+        folders.setdefault(f["folder"], []).append(f)
+    return [
+        {"folder": folder, "name": os.path.basename(folder) or folder, "files": items}
+        for folder, items in sorted(folders.items(), key=lambda kv: os.path.basename(kv[0]).lower())
+    ]
+
+
+def _source_type_for(path):
+    ext = os.path.splitext(path)[1].lower()
+    if ext == ".pdf":
+        return "pdf"
+    if ext in (".md", ".txt"):
+        return "note"
+    return "video"
