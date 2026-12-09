@@ -123,7 +123,10 @@ export default function SearchPage() {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       const dir = e.key === 'ArrowDown' ? 1 : -1;
-      setSelected((s) => Math.max(0, Math.min(shown.length - 1, (s ?? -1) + dir)));
+      const next = Math.max(0, Math.min(shown.length - 1, (selected ?? -1) + dir));
+      setSelected(next);
+      // Keep keyboard focus on the highlighted row
+      e.currentTarget.querySelectorAll('.hit')[next]?.focus();
     }
   };
 
