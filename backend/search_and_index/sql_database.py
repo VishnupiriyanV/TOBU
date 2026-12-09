@@ -814,3 +814,14 @@ def _source_type_for(path):
     if ext in (".md", ".txt"):
         return "note"
     return "video"
+
+
+def is_known_path(file_path):
+    """True if the file is in the index or the job queue."""
+    with sqlite3.connect(DATABASE_PATH) as connection:
+        row = connection.execute(
+            "SELECT 1 FROM media_files WHERE file_path = ? "
+            "UNION SELECT 1 FROM indexing_jobs WHERE file_path = ? LIMIT 1",
+            (file_path, file_path),
+        ).fetchone()
+        return row is not None
