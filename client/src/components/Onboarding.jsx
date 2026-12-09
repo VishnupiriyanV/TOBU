@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { API_BASE } from '../api';
 import './Onboarding.css';
 
 const Onboarding = ({ onComplete }) => {
@@ -8,27 +9,21 @@ const Onboarding = ({ onComplete }) => {
   const [watchFolder, setWatchFolder] = useState('');
 
   useEffect(() => {
-    fetchModelStatus();
-    const interval = setInterval(fetchModelStatus, 3000);
-    return () => clearInterval(interval);
+    let alive = true;
+    const poll = () =>
+      fetch(`${API_BASE}/system/models/status`)
+        .then((res) => res.json())
+        .then((data) => { if (alive && data.ok) setModelStatus(data.data); })
+        .catch((err) => console.error('Failed to fetch model status', err));
+    const first = setTimeout(poll, 0);
+    const interval = setInterval(poll, 3000);
+    return () => { alive = false; clearTimeout(first); clearInterval(interval); };
   }, []);
-
-  const fetchModelStatus = async () => {
-    try {
-      const res = await fetch('http://127.0.0.1:8000/api/v1/system/models/status');
-      const data = await res.json();
-      if (data.ok) {
-        setModelStatus(data.data);
-      }
-    } catch (err) {
-      console.error('Failed to fetch model status', err);
-    }
-  };
 
   const handleDownloadModels = async () => {
     setIsDownloading(true);
     try {
-      await fetch('http://127.0.0.1:8000/api/v1/system/models/download', { method: 'POST' });
+      await fetch(`${API_BASE}/system/models/download`, { method: 'POST' });
     } catch (err) {
       console.error('Failed to start download', err);
     }
@@ -36,7 +31,7 @@ const Onboarding = ({ onComplete }) => {
 
   const handleBrowseFolder = async () => {
     try {
-      const res = await fetch('http://127.0.0.1:8000/api/v1/system/browse-folder');
+      const res = await fetch(`${API_BASE}/system/browse-folder`);
       const data = await res.json();
       if (data.ok && data.data.path) {
         setWatchFolder(data.data.path);
@@ -48,7 +43,7 @@ const Onboarding = ({ onComplete }) => {
 
   const handleFinish = async () => {
     try {
-      await fetch('http://127.0.0.1:8000/api/v1/system/onboarding-completed', {
+      await fetch(`${API_BASE}/system/onboarding-completed`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ completed: true }),

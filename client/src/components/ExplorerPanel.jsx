@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { API_BASE } from '../api';
 import { storeHandle, getHandle, getAllHandles, verifyPermission, deleteByPathPrefix } from './workspaceDB';
 import './ExplorerPanel.css';
 
@@ -124,7 +125,7 @@ export default function ExplorerPanel({ isOpen, onSelectMedia, activeMediaFile }
     if (!isPolling) setLoading(true);
     let bTree = null, lTree = [];
     try {
-      const res = await fetch('http://127.0.0.1:8000/api/v1/system/file-tree');
+      const res = await fetch(`${API_BASE}/system/file-tree`);
       if (res.ok) { const json = await res.json(); if (json.ok && json.data) bTree = json.data; }
     } catch { console.warn("Backend tree fetch failed."); }
     try {
@@ -266,14 +267,14 @@ export default function ExplorerPanel({ isOpen, onSelectMedia, activeMediaFile }
   const handleConfirmRemove = async () => {
     try {
       // Edge Case 1: Cancel any indexing jobs
-      await fetch('http://127.0.0.1:8000/api/v1/system/cancel-indexing', {
+      await fetch(`${API_BASE}/system/cancel-indexing`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ folder_path: folderToRemove.path })
       }).catch(() => {});
 
       // Call API
-      const res = await fetch('http://127.0.0.1:8000/api/v1/system/workspace-folder', {
+      const res = await fetch(`${API_BASE}/system/workspace-folder`, {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ folder_path: folderToRemove.path })

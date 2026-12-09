@@ -1,7 +1,10 @@
 import axios from 'axios';
 
+// Absolute on purpose: the packaged app loads from file://, where relative URLs break.
+export const API_BASE = 'http://127.0.0.1:8000/api/v1';
+
 const api = axios.create({
-  baseURL: '/api/v1',
+  baseURL: API_BASE,
   headers: { 'Content-Type': 'application/json' },
 });
 
@@ -56,7 +59,7 @@ export const getMediaSegments = (id, limit = 200) =>
   api.get(`/media/${id}/segments?limit=${limit}`).then(unwrap);
 
 export const getMediaServeUrl = (filePath) => 
-  `/api/v1/media/serve?file_path=${encodeURIComponent(filePath)}`;
+  `${API_BASE}/media/serve?file_path=${encodeURIComponent(filePath)}`;
 
 export const openMediaNative = (filePath) =>
   api.post('/media/open', { file_path: filePath }).then(unwrap);

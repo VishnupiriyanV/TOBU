@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { API_BASE } from '../api';
 import useWaveform from './useWaveform';
 import './MediaPlayerPanel.css';
 
 const getFileUrl = (node) => {
   if (!node) return null;
   if (node.source === 'backend' || !node.source) {
-    return `http://127.0.0.1:8000/api/v1/media/serve?file_path=${encodeURIComponent(node.path)}`;
+    return `${API_BASE}/media/serve?file_path=${encodeURIComponent(node.path)}`;
   }
   if (node.fileBlob) {
     return URL.createObjectURL(node.fileBlob);

@@ -93,7 +93,7 @@ export default function SearchPage() {
             ))}
           </nav>
           <div className="search-tabs-meta font-mono">
-            {results && <span>{results.count ?? items.length} Results Found</span>}
+            {results && <span>{results.count ?? allItems.length} Results Found</span>}
           </div>
         </div>
 

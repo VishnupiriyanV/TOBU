@@ -1,4 +1,5 @@
 import { HashRouter, Routes, Route } from 'react-router-dom';
+import { API_BASE } from './api';
 import Layout from './components/Layout';
 import SearchPage from './pages/SearchPage';
 import JobsPage from './pages/JobsPage';
@@ -41,7 +42,7 @@ function App() {
 
   const checkOnboarding = async () => {
     try {
-      const res = await fetch('http://127.0.0.1:8000/api/v1/system/onboarding-status');
+      const res = await fetch(`${API_BASE}/system/onboarding-status`);
       const data = await res.json();
       if (data.ok) {
         setShowOnboarding(!data.data.completed);
