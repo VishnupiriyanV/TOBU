@@ -28,7 +28,7 @@ TOBU transcribes every lecture on your own machine, indexes the slides and notes
 
 - **Ask in plain language.** "where was backprop explained?" finds the passage even if the lecturer said "propagating the error backwards".
 - **Jump to the moment.** Video results play from the matched timestamp. Slide results open on the matched page.
-- **One library per course.** Add a folder; TOBU picks up `.mp4 .mkv .avi .mov .webm`, `.pdf`, `.md` and `.txt` files and shows indexing progress per file.
+- **One library per course.** Add a folder (subfolders like `week1/` stay in the same course). TOBU watches it for new lectures and picks up `.mp4 .mkv .avi .mov .webm`, `.pdf`, `.md` and `.txt` files and shows indexing progress per file.
 - **Filter** by lectures, slides or notes, and by course.
 - **Copy quote with source.** Copies the passage with `file (12:31)`, ready for your notes.
 - **Private.** Every model runs locally. Nothing leaves your computer, and it works offline once models are downloaded.
@@ -201,6 +201,12 @@ The output installer will be in `release/`.
 ---
 
 ## Testing
+
+### Library tests (no ML deps needed)
+
+```bash
+python tests/test_library.py
+```
 
 ### Smoke Test the API
 

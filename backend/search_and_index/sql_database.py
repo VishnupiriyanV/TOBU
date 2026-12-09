@@ -1,4 +1,5 @@
 import sqlite3
+import json
 import os
 import hashlib
 import time
@@ -246,6 +247,8 @@ def delete_file_records(file_path):
     """Remove a file's records from media_files and transcripts_fts."""
     with sqlite3.connect(DATABASE_PATH) as connection:
         cursor = connection.cursor()
+        _forget_jobs(cursor, file_path)
+        connection.commit()
         cursor.execute("SELECT id FROM media_files WHERE file_path = ?", (file_path,))
         row = cursor.fetchone()
         if row is None:
@@ -285,6 +288,8 @@ def remove_workspace_folder(folder_path):
     
     with sqlite3.connect(DATABASE_PATH) as connection:
         cursor = connection.cursor()
+        _forget_jobs(cursor, normalized, folder=True)
+        connection.commit()
         cursor.execute("SELECT id, file_path FROM media_files WHERE file_path = ? OR file_path LIKE ?", (normalized, prefix + '%'))
         rows = cursor.fetchall()
         
@@ -329,7 +334,6 @@ def remove_workspace_folder(folder_path):
         cursor.execute(f"DELETE FROM transcripts_fts WHERE media_id IN ({media_ids_str})")
         cursor.execute(f"DELETE FROM media_files WHERE id IN ({media_ids_str})")
         
-        cursor.execute("UPDATE indexing_jobs SET status = 'cancelled' WHERE file_path = ? OR file_path LIKE ?", (normalized, prefix + '%'))
         connection.commit()
         
         return {
@@ -798,9 +802,12 @@ def list_library():
             "error_message": j.get("error_message"),
         })
 
-    folders = {}
+    roots = sorted(get_course_folders(), key=len, reverse=True)
+    folders = {root: [] for root in roots}  # empty courses stay visible right after adding
     for f in files:
-        folders.setdefault(f["folder"], []).append(f)
+        root = next((r for r in roots if f["file_path"].startswith(r.rstrip(os.sep) + os.sep)), f["folder"])
+        f["folder"] = root
+        folders.setdefault(root, []).append(f)
     return [
         {"folder": folder, "name": os.path.basename(folder) or folder, "files": items}
         for folder, items in sorted(folders.items(), key=lambda kv: os.path.basename(kv[0]).lower())
@@ -825,3 +832,39 @@ def is_known_path(file_path):
             (file_path, file_path),
         ).fetchone()
         return row is not None
+
+
+def _forget_jobs(cursor, path, folder=False):
+    """Drop job history for a file (or everything under a folder).
+
+    A running job is only marked cancelled: the worker still holds it.
+    """
+    path = os.path.abspath(path)
+    where = "file_path = ?" + (" OR file_path LIKE ?" if folder else "")
+    args = (path, path.rstrip(os.sep) + os.sep + "%") if folder else (path,)
+    cursor.execute(f"DELETE FROM indexing_jobs WHERE ({where}) AND status != 'running'", args)
+    cursor.execute(
+        f"UPDATE indexing_jobs SET status = 'cancelled', stage = 'cancelled' WHERE ({where}) AND status = 'running'",
+        args,
+    )
+
+
+# ── Course folders: folders the user added, remembered across restarts ──
+
+def get_course_folders():
+    try:
+        return json.loads(get_setting("course_folders", "[]"))
+    except (ValueError, TypeError):
+        return []
+
+
+def add_course_folder(folder_path):
+    folder_path = os.path.abspath(folder_path)
+    folders = get_course_folders()
+    if folder_path not in folders:
+        set_setting("course_folders", json.dumps(folders + [folder_path]))
+
+
+def remove_course_folder(folder_path):
+    folder_path = os.path.abspath(folder_path)
+    set_setting("course_folders", json.dumps([f for f in get_course_folders() if f != folder_path]))

@@ -73,6 +73,12 @@ async def lifespan(app: FastAPI):
         _watcher_observer.start()
         initial_scan(watch_folder)
         print(f"[TOBU] File watcher active on: {watch_folder}")
+
+        # Course folders added from the Library: watch them, and pick up
+        # anything added while TOBU was closed (unchanged files are skipped by hash).
+        from backend.search_and_index.sql_database import get_course_folders
+        for folder in get_course_folders():
+            watch_course_folder(folder, scan=True)
     except Exception as e:
         print(f"[TOBU] Warning: Could not start file watcher: {e}")
         _watcher_observer = None
@@ -87,6 +93,19 @@ async def lifespan(app: FastAPI):
     if worker_thread and worker_thread.is_alive():
         worker_thread.join(timeout=5)
         print("[TOBU] Runtime worker stopped")
+
+
+def watch_course_folder(folder, scan=False):
+    """Watch a course folder for new lectures. Safe to call more than once."""
+    from backend.search_and_index.watch import FileHandler, initial_scan
+    if not os.path.isdir(folder):
+        return
+    if _watcher_observer is not None:
+        watched = {os.path.abspath(w.path) for w in getattr(_watcher_observer, "watches", None) or getattr(_watcher_observer, "_watches", [])}
+        if os.path.abspath(folder) not in watched:
+            _watcher_observer.schedule(FileHandler(), folder, recursive=True)
+    if scan:
+        threading.Thread(target=initial_scan, args=(folder,), daemon=True).start()
 
 
 app = FastAPI(title="TOBU Indexing API", version="1.0.0", lifespan=lifespan)

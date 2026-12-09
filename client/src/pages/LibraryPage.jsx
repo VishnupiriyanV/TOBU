@@ -59,8 +59,8 @@ export default function LibraryPage() {
     if (!path) return null;
     const r = await ingestFolder(path, true);
     return r.queued
-      ? `Added ${r.queued} file${r.queued === 1 ? '' : 's'}. Indexing runs in the background.`
-      : 'No new lectures, PDFs or notes found in that folder.';
+      ? `Added ${r.queued} file${r.queued === 1 ? '' : 's'}. Indexing runs in the background, and new files in this folder are picked up automatically.`
+      : 'Course added. No new lectures, PDFs or notes found yet. New files dropped in this folder are picked up automatically.';
   });
 
   const addFile = () => act(async () => {
@@ -146,9 +146,22 @@ export default function LibraryPage() {
                     <button className="btn btn--ghost" onClick={() => setConfirm(null)}>Cancel</button>
                   </span>
                 ) : (
+                  <>
+                  <button
+                    className="icon-btn"
+                    title="Scan for new files"
+                    disabled={busy}
+                    onClick={() => act(async () => {
+                      const r = await ingestFolder(folder.folder, true);
+                      return r.queued ? `Found ${r.queued} new file${r.queued === 1 ? '' : 's'} in ${folder.name}.` : `${folder.name} is up to date.`;
+                    })}
+                  >
+                    <span className="material-symbols-outlined">sync</span>
+                  </button>
                   <button className="icon-btn" title="Remove course from TOBU" onClick={() => setConfirm(folder.folder)}>
                     <span className="material-symbols-outlined">delete</span>
                   </button>
+                  </>
                 )}
               </header>
 

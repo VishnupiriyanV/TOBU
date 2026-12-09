@@ -144,12 +144,13 @@ async def delete_workspace_folder(payload: dict):
     # Do cleanup in backend.
     from backend.search_and_index import sql_database
     deleted_stats = sql_database.remove_workspace_folder(normalized)
+    sql_database.remove_course_folder(normalized)
     
     # If the backend is watching this folder, unwatch it.
     from backend.search_and_index.api_app import get_observer
     observer = get_observer()
     if observer:
-        for watch in getattr(observer, 'watches', []):
+        for watch in list(getattr(observer, 'watches', None) or getattr(observer, '_watches', [])):
             if os.path.abspath(watch.path) == normalized:
                 observer.unschedule(watch)
                 break

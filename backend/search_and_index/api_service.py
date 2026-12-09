@@ -90,6 +90,13 @@ def ingest_file(file_path: str, source_type: Optional[str] = None, max_retries: 
     return {"job_id": job_id, "created": created}
 
 def ingest_folder(folder_path: str, recursive: bool = True) -> Dict[str, int]:
+    folder_path = os.path.abspath(folder_path)
+    sql_database.add_course_folder(folder_path)
+    try:
+        from backend.search_and_index.api_app import watch_course_folder
+        watch_course_folder(folder_path)
+    except Exception as e:  # watching is a convenience; indexing still works without it
+        print(f"[TOBU] Could not watch {folder_path}: {e}")
     supported_exts = {".mp4", ".mkv", ".avi", ".mov", ".webm", ".pdf", ".md", ".txt"}
     queued_count = 0
     skipped_count = 0
