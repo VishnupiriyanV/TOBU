@@ -13,10 +13,10 @@ class ErrorBoundary extends Component {
     if (this.state.error) {
       return (
         <div className="empty" style={{ height: '100%' }}>
-          <span className="material-symbols-outlined">error</span>
+          
           <h2>Something went wrong</h2>
           <p>{this.state.error.message}</p>
-          <button className="btn" onClick={() => this.setState({ error: null })}>Try again</button>
+          <button type="button" className="btn" onClick={() => this.setState({ error: null })}>Try again</button>
         </div>
       );
     }

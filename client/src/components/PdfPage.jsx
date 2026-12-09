@@ -32,12 +32,12 @@ export default function PdfPage({ url, page = 1 }) {
       </div>
       {numPages > 1 && (
         <div className="pdf-nav">
-          <button className="icon-btn" disabled={current <= 1} onClick={() => setCurrent((p) => p - 1)} aria-label="Previous page">
-            <span className="material-symbols-outlined">chevron_left</span>
+          <button type="button" className="icon-btn" disabled={current <= 1} onClick={() => setCurrent((p) => p - 1)} aria-label="Previous page">
+            <span className="material-symbols-outlined" aria-hidden="true">chevron_left</span>
           </button>
-          <span>Page {current} of {numPages}</span>
-          <button className="icon-btn" disabled={current >= numPages} onClick={() => setCurrent((p) => p + 1)} aria-label="Next page">
-            <span className="material-symbols-outlined">chevron_right</span>
+          <span>Page <span className="num">{current}</span> of <span className="num">{numPages}</span></span>
+          <button type="button" className="icon-btn" disabled={current >= numPages} onClick={() => setCurrent((p) => p + 1)} aria-label="Next page">
+            <span className="material-symbols-outlined" aria-hidden="true">chevron_right</span>
           </button>
         </div>
       )}

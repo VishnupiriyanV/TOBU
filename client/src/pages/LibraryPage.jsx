@@ -14,23 +14,26 @@ function FileState({ file, onRetry }) {
     case 'running':
       return (
         <span className="state state--busy">
-          <span className="state-bar"><span style={{ width: `${file.progress || 0}%` }} /></span>
-          {stageLabel(file.stage)}
+          <span className="state-track" aria-hidden="true">
+            <span style={{ transform: `scaleX(${(file.progress || 0) / 100})` }} />
+          </span>
+          <span>{stageLabel(file.stage)}</span>
+          <span className="num">{Math.round(file.progress || 0)}%</span>
         </span>
       );
     case 'queued':
-      return <span className="state state--muted">Waiting</span>;
+      return <span className="state">Waiting</span>;
     case 'failed':
       return (
-        <span className="state state--err" title={file.error_message || ''}>
+        <span className="state state--err">
           Failed
-          <button className="state-retry" onClick={onRetry}>Retry</button>
+          <button type="button" className="link" onClick={onRetry}>Retry</button>
         </span>
       );
     case 'empty':
-      return <span className="state state--muted" title="No speech or text was found in this file">No text found</span>;
+      return <span className="state" title="No speech or text was found in this file">No text found</span>;
     default:
-      return <span className="state state--muted">{file.state}</span>;
+      return <span className="state">{file.state}</span>;
   }
 }
 
@@ -84,129 +87,161 @@ export default function LibraryPage() {
   return (
     <div className="library">
       <header className="library-head">
-        <div>
-          <h1>Library</h1>
-          <p>
-            {stats.total
-              ? `${folders.length} course${folders.length === 1 ? '' : 's'} · ${stats.total} files${totalHours >= 0.1 ? ` · ${totalHours.toFixed(1)} h of lectures` : ''}`
-              : 'One folder per course works best: lecture recordings, slides and notes together.'}
-          </p>
-        </div>
+        <h1>Library</h1>
         <div className="library-actions">
-          <button className="btn" onClick={addFile} disabled={busy || offline}>
-            <span className="material-symbols-outlined">note_add</span>Add file
+          <button type="button" className="btn" onClick={addFile} disabled={busy || offline}>
+            Add file
           </button>
-          <button className="btn btn--primary" onClick={addFolder} disabled={busy || offline}>
-            <span className="material-symbols-outlined">create_new_folder</span>Add course folder
+          <button type="button" className="btn btn--primary" onClick={addFolder} disabled={busy || offline}>
+            Add course folder
           </button>
         </div>
       </header>
 
+      {stats.total > 0 ? (
+        <dl className="library-figures">
+          <div><dt>Courses</dt><dd className="num">{folders.length}</dd></div>
+          <div><dt>Files</dt><dd className="num">{stats.total}</dd></div>
+          {totalHours >= 0.1 && <div><dt>Hours of lectures</dt><dd className="num">{totalHours.toFixed(1)}</dd></div>}
+        </dl>
+      ) : (
+        <p className="library-lede">One folder per course works best: lecture recordings, slides and notes together.</p>
+      )}
+
       {notice && (
-        <div className={notice.type === 'err' ? 'error-banner' : 'library-notice'}>
-          <span className="material-symbols-outlined">{notice.type === 'err' ? 'error' : 'check_circle'}</span>
+        <div className={`notice ${notice.type === 'err' ? 'notice--error' : ''}`} role={notice.type === 'err' ? 'alert' : 'status'}>
+          <span className="material-symbols-outlined" aria-hidden="true">{notice.type === 'err' ? 'error' : 'check'}</span>
           {notice.text}
         </div>
       )}
 
       {offline && (
-        <div className="error-banner">
-          <span className="material-symbols-outlined">cloud_off</span>
-          Can't reach the TOBU engine. Start the backend and this page will update.
+        <div className="notice notice--error" role="alert">
+          <span className="material-symbols-outlined" aria-hidden="true">cloud_off</span>
+          TOBU’s engine is not running. Start the backend and this page will update.
         </div>
       )}
 
       {folders && folders.length === 0 && !offline && (
-        <div className="empty library-empty">
-          <span className="material-symbols-outlined">school</span>
+        <div className="empty">
           <h2>No courses yet</h2>
-          <p>Add a folder with your lecture videos (.mp4, .mkv, .mov…), slides (.pdf) and notes (.md, .txt). TOBU transcribes and indexes them on this computer. Nothing is uploaded.</p>
-          <button className="btn btn--primary" onClick={addFolder} disabled={busy}>
-            <span className="material-symbols-outlined">create_new_folder</span>Add course folder
+          <p>Add a folder with your lecture videos (.mp4, .mkv, .mov), slides (.pdf) and notes (.md, .txt). TOBU transcribes and indexes them on this computer. Nothing is uploaded.</p>
+          <button type="button" className="btn btn--primary" onClick={addFolder} disabled={busy}>
+            Add course folder
           </button>
         </div>
       )}
 
-      <div className="library-list">
-        {(folders || []).map((folder) => {
-          const ready = folder.files.filter((f) => f.state === 'indexed').length;
-          return (
-            <section key={folder.folder} className="course">
-              <header className="course-head">
-                <span className="material-symbols-outlined">folder</span>
-                <div className="course-title">
-                  <h2>{folder.name}</h2>
-                  <p title={folder.folder}>{folder.folder}</p>
-                </div>
-                <span className="course-count">{ready}/{folder.files.length} ready</span>
-                {confirm === folder.folder ? (
-                  <span className="course-confirm">
-                    Remove from TOBU?
-                    <button className="btn btn--danger" onClick={() => doRemoveFolder(folder)}>Remove</button>
-                    <button className="btn btn--ghost" onClick={() => setConfirm(null)}>Cancel</button>
-                  </span>
-                ) : (
-                  <>
+      {!folders && !offline && (
+        <div className="course" aria-hidden="true">
+          <span className="skeleton" style={{ width: '12em', height: '1.4em' }} />
+          {[0, 1, 2].map((i) => <span key={i} className="skeleton library-skeleton-row" />)}
+        </div>
+      )}
+
+      {(folders || []).map((folder) => {
+        const ready = folder.files.filter((f) => f.state === 'indexed').length;
+        return (
+          <section key={folder.folder} className="course" aria-labelledby={`course-${folder.folder}`}>
+            <header className="course-head">
+              <div className="course-title">
+                <h2 id={`course-${folder.folder}`}>{folder.name}</h2>
+                <p title={folder.folder}>{folder.folder}</p>
+              </div>
+              <span className="course-count"><span className="num">{ready}</span> of <span className="num">{folder.files.length}</span> ready</span>
+              {confirm === folder.folder ? (
+                <span className="course-confirm">
+                  Remove from TOBU? Files on disk stay.
+                  <button type="button" className="btn btn--danger" onClick={() => doRemoveFolder(folder)}>Remove</button>
+                  <button type="button" className="btn btn--quiet" onClick={() => setConfirm(null)}>Cancel</button>
+                </span>
+              ) : (
+                <span className="course-tools">
                   <button
+                    type="button"
                     className="icon-btn"
                     title="Scan for new files"
+                    aria-label={`Scan ${folder.name} for new files`}
                     disabled={busy}
                     onClick={() => act(async () => {
                       const r = await ingestFolder(folder.folder, true);
                       return r.queued ? `Found ${r.queued} new file${r.queued === 1 ? '' : 's'} in ${folder.name}.` : `${folder.name} is up to date.`;
                     })}
                   >
-                    <span className="material-symbols-outlined">sync</span>
+                    <span className="material-symbols-outlined" aria-hidden="true">sync</span>
                   </button>
-                  <button className="icon-btn" title="Remove course from TOBU" onClick={() => setConfirm(folder.folder)}>
-                    <span className="material-symbols-outlined">delete</span>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    title="Remove course from TOBU"
+                    aria-label={`Remove ${folder.name} from TOBU`}
+                    onClick={() => setConfirm(folder.folder)}
+                  >
+                    <span className="material-symbols-outlined" aria-hidden="true">delete</span>
                   </button>
-                  </>
-                )}
-              </header>
+                </span>
+              )}
+            </header>
 
-              <ul className="course-files">
-                {folder.files.map((file) => {
-                  const t = typeOf(file);
-                  const meta = TYPE_META[t];
-                  return (
-                    <li key={file.file_path} className="file-row">
-                      <span className={`material-symbols-outlined ${meta.className}`}>{meta.icon}</span>
-                      <span className="file-name" title={file.file_path}>
-                        {file.file_name}
-                        {file.state === 'failed' && file.error_message && (
-                          <small className="file-error">{file.error_message}</small>
-                        )}
-                      </span>
-                      <span className="file-meta">{t === 'video' ? formatDuration(file.duration_seconds) : meta.label}</span>
-                      <FileState
-                        file={file}
-                        onRetry={() => act(() => retryJob(file.job_id).then(() => null))}
-                      />
-                      <span className="file-actions">
-                        <button
-                          className="icon-btn"
-                          title="Index again"
-                          onClick={() => act(() => reindexFile(file.file_path).then(() => `Re-indexing ${file.file_name}.`))}
-                        >
-                          <span className="material-symbols-outlined">refresh</span>
-                        </button>
-                        <button
-                          className="icon-btn"
-                          title="Remove from TOBU (file stays on disk)"
-                          onClick={() => act(() => deleteFile(file.file_path).then(() => `Removed ${file.file_name}.`))}
-                        >
-                          <span className="material-symbols-outlined">close</span>
-                        </button>
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          );
-        })}
-      </div>
+            {folder.files.length > 0 && (
+              <table className="files">
+                <thead>
+                  <tr>
+                    <th scope="col">File</th>
+                    <th scope="col">Kind</th>
+                    <th scope="col" className="files-len">Length</th>
+                    <th scope="col">State</th>
+                    <th scope="col"><span className="visually-hidden">Actions</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {folder.files.map((file) => {
+                    const t = typeOf(file);
+                    return (
+                      <tr key={file.file_path}>
+                        <td className="files-name" title={file.file_path}>
+                          {file.file_name}
+                          {file.state === 'failed' && file.error_message && (
+                            <small className="files-error">{file.error_message}</small>
+                          )}
+                        </td>
+                        <td className="files-kind">{TYPE_META[t].label}</td>
+                        <td className="files-len num">{t === 'video' ? formatDuration(file.duration_seconds) : ''}</td>
+                        <td>
+                          <FileState
+                            file={file}
+                            onRetry={() => act(() => retryJob(file.job_id).then(() => null))}
+                          />
+                        </td>
+                        <td className="files-actions">
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            title="Index again"
+                            aria-label={`Index ${file.file_name} again`}
+                            onClick={() => act(() => reindexFile(file.file_path).then(() => `Re-indexing ${file.file_name}.`))}
+                          >
+                            <span className="material-symbols-outlined" aria-hidden="true">refresh</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            title="Remove from TOBU (file stays on disk)"
+                            aria-label={`Remove ${file.file_name} from TOBU`}
+                            onClick={() => act(() => deleteFile(file.file_path).then(() => `Removed ${file.file_name}.`))}
+                          >
+                            <span className="material-symbols-outlined" aria-hidden="true">close</span>
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+          </section>
+        );
+      })}
     </div>
   );
 }

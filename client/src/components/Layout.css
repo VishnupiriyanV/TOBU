@@ -1,19 +1,18 @@
+/* Hallmark · shape: app screen · genre: editorial · theme: Almanac (deal 3/3, seed students-search-their-lecture-4274·856c9e2b·2026-12-09·r0) · redesign: full
+ * nav: top bar, wordmark and two tabs, live index status at the right · signature: the locator column, every hit led by where it is (12:31, p. 7) · states: idle, loading, empty, error, full
+ * axes: mid/grotesk-sans/chromatic-magenta · posture: restrained · contrast: pass · v2.0.0 */
 .app-shell {
   display: flex;
-  height: 100vh;
-  background: var(--bg);
-}
-
-.app-main {
-  flex: 1;
-  min-width: 0;
-  display: flex;
   flex-direction: column;
+  height: 100%;
+  background: var(--color-paper);
 }
 
 .app-content {
   flex: 1;
   min-height: 0;
   display: flex;
-  overflow: hidden;
 }
+
+.app-shell :disabled { cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) { .app-shell * { transition-duration: 0.01ms; } }

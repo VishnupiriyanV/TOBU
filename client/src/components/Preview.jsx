@@ -29,13 +29,15 @@ export default function Preview({ item, onClose }) {
   return (
     <div className="preview">
       <header className="preview-head">
-        <span className={`material-symbols-outlined ${meta.className}`}>{meta.icon}</span>
         <div className="preview-title">
           <h2>{item.file_name || baseName(item.file_path)}</h2>
-          <p>{meta.label}{folderName(item.file_path) && ` · ${folderName(item.file_path)}`}</p>
+          <p>
+            <span>{meta.label}</span>
+            {folderName(item.file_path) && <span>{folderName(item.file_path)}</span>}
+          </p>
         </div>
-        <button className="icon-btn" onClick={onClose} aria-label="Close preview">
-          <span className="material-symbols-outlined">close</span>
+        <button type="button" className="icon-btn" onClick={onClose} aria-label="Close preview">
+          <span className="material-symbols-outlined" aria-hidden="true">close</span>
         </button>
       </header>
 
@@ -46,33 +48,35 @@ export default function Preview({ item, onClose }) {
             className="preview-video"
             src={url}
             controls
+            preload="metadata"
             onLoadedMetadata={(e) => { if (start != null) e.currentTarget.currentTime = start; }}
           />
         )}
         {t === 'pdf' && <PdfPage url={url} page={start || 1} />}
 
         {item.text && (
-          <section className="preview-passage">
+          <section className="preview-passage" aria-label="Matching passage">
             <div className="preview-passage-head">
               <span>{t === 'video' ? 'What was said' : 'Matching passage'}</span>
               {t === 'video' && loc && (
-                <button className="preview-time" onClick={jump} title="Play from here">
-                  <span className="material-symbols-outlined">play_arrow</span>{loc}
+                <button type="button" className="preview-time" onClick={jump}>
+                  <span className="material-symbols-outlined" aria-hidden="true">play_arrow</span>
+                  Play from <span className="num">{loc}</span>
                 </button>
               )}
-              {t === 'pdf' && loc && <span className="preview-time">{loc}</span>}
+              {t === 'pdf' && loc && <span>Page <span className="num">{start}</span></span>}
             </div>
             <blockquote>{item.text}</blockquote>
           </section>
         )}
 
         <div className="preview-actions">
-          <button className="btn" onClick={copy}>
-            <span className="material-symbols-outlined">{copied ? 'check' : 'content_copy'}</span>
+          <button type="button" className="btn" onClick={copy}>
+            <span className="material-symbols-outlined" aria-hidden="true">{copied ? 'check' : 'content_copy'}</span>
             {copied ? 'Copied' : 'Copy quote with source'}
           </button>
-          <button className="btn btn--ghost" onClick={() => openMediaNative(item.file_path)}>
-            <span className="material-symbols-outlined">open_in_new</span>
+          <button type="button" className="btn btn--quiet" onClick={() => openMediaNative(item.file_path)}>
+            <span className="material-symbols-outlined" aria-hidden="true">open_in_new</span>
             Open file
           </button>
         </div>

@@ -53,20 +53,18 @@ export default function Onboarding({ onComplete }) {
   return (
     <div className="onb-overlay">
       <div className="onb-card">
-        <div className="onb-steps">
-          {[1, 2, 3].map((n) => <span key={n} className={n <= step ? 'on' : ''} />)}
-        </div>
+        <p className="onb-step">Step <span className="num">{step}</span> of <span className="num">3</span></p>
 
         {step === 1 && (
           <>
             <h1>Find anything your lecturer said</h1>
             <p>TOBU turns your lecture recordings, slides and notes into one searchable library. Ask a question and jump straight to the moment in the video or the page in the slides.</p>
             <ul className="onb-points">
-              <li><span className="material-symbols-outlined">smart_display</span>Transcribes lectures and links every sentence to its timestamp</li>
-              <li><span className="material-symbols-outlined">manage_search</span>Searches by meaning, so you don't need the exact words</li>
-              <li><span className="material-symbols-outlined">lock</span>Runs on this computer. Nothing is uploaded.</li>
+              <li>Transcribes lectures and links every sentence to its timestamp</li>
+              <li>Searches by meaning, so you don’t need the exact words</li>
+              <li>Runs on this computer. Nothing is uploaded.</li>
             </ul>
-            <button className="btn btn--primary onb-next" onClick={() => setStep(2)}>Get started</button>
+            <button type="button" className="btn btn--primary onb-next" onClick={() => setStep(2)}>Get started</button>
           </>
         )}
 
@@ -77,18 +75,19 @@ export default function Onboarding({ onComplete }) {
             <ul className="onb-models">
               {MODELS.map((m) => (
                 <li key={m.key}>
-                  <span className={`material-symbols-outlined ${models[m.key] ? 'ok' : ''}`}>
+                  <span className={`material-symbols-outlined ${models[m.key] ? 'ok' : ''}`} aria-hidden="true">
                     {models[m.key] ? 'check_circle' : downloading ? 'downloading' : 'radio_button_unchecked'}
                   </span>
-                  <span>{m.label} <small>{m.note}</small></span>
+                  <span className="onb-model">{m.label}<small>{m.note}</small></span>
+                  <span className="onb-model-state">{models[m.key] ? 'Ready' : downloading ? 'Downloading' : 'Not downloaded'}</span>
                 </li>
               ))}
             </ul>
             {allReady ? (
-              <button className="btn btn--primary onb-next" onClick={() => setStep(3)}>Continue</button>
+              <button type="button" className="btn btn--primary onb-next" onClick={() => setStep(3)}>Continue</button>
             ) : (
-              <button className="btn btn--primary onb-next" onClick={download} disabled={downloading}>
-                {downloading ? 'Downloading… this can take a few minutes' : 'Download models'}
+              <button type="button" className="btn btn--primary onb-next" onClick={download} disabled={downloading}>
+                {downloading ? 'Downloading, this takes a few minutes' : 'Download models'}
               </button>
             )}
           </>
@@ -97,15 +96,15 @@ export default function Onboarding({ onComplete }) {
         {step === 3 && (
           <>
             <h1>Add your first course</h1>
-            <p>Pick a folder with one course's lecture videos, slides and notes. You can add more courses later from the Library.</p>
-            <button className="onb-folder" onClick={pickFolder}>
-              <span className="material-symbols-outlined">folder_open</span>
+            <p>Pick a folder with one course’s lecture videos, slides and notes. You can add more courses later from the Library.</p>
+            <button type="button" className="onb-folder" onClick={pickFolder}>
+              <span className="material-symbols-outlined" aria-hidden="true">folder_open</span>
               {folder || 'Choose a folder…'}
             </button>
-            {error && <div className="error-banner">{error}</div>}
+            {error && <div className="notice notice--error" role="alert">{error}</div>}
             <div className="onb-row">
-              <button className="btn btn--ghost" onClick={finish}>Skip for now</button>
-              <button className="btn btn--primary" onClick={finish} disabled={!folder}>Start indexing</button>
+              <button type="button" className="btn btn--quiet" onClick={finish}>Skip for now</button>
+              <button type="button" className="btn btn--primary" onClick={finish} disabled={!folder}>Start indexing</button>
             </div>
           </>
         )}

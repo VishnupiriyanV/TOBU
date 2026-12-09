@@ -1,24 +1,23 @@
-.statusbar {
-  height: 28px;
-  flex-shrink: 0;
+.status {
+  margin-left: auto;
+  min-width: 0;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 16px;
-  border-top: 1px solid var(--border);
-  background: var(--surface-1);
-  font-size: var(--fs-xs);
-  color: var(--text-muted);
+  gap: var(--space-sm);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
 }
+.status-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 44ch; }
+.status--error .status-text { color: var(--color-error); }
+.status-failed { color: var(--color-error); white-space: nowrap; }
+.status-more { color: var(--color-muted); font-size: var(--text-xs); }
 
-.statusbar-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.statusbar-failed { color: var(--danger); }
-.statusbar-right { margin-left: auto; color: var(--text-faint); white-space: nowrap; }
-
-.statusbar-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
-.statusbar-dot--ok   { background: var(--ok); }
-.statusbar-dot--busy { background: var(--warn); animation: pulse 1.6s ease-in-out infinite; }
-.statusbar-dot--err  { background: var(--danger); }
-.statusbar-dot--idle { background: var(--text-faint); }
-
-@keyframes pulse { 50% { opacity: 0.35; } }
+.status-progress { display: flex; align-items: center; gap: var(--space-xs); font-size: var(--text-xs); color: var(--color-ink); }
+.status-track { display: block; width: 64px; height: 2px; background: var(--color-paper-3); overflow: hidden; }
+.status-track span {
+  display: block;
+  height: 100%;
+  background: var(--color-accent);
+  transform-origin: left;
+  transition: transform var(--dur-long) var(--ease-out);
+}

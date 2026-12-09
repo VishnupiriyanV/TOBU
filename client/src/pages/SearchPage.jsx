@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
 import { searchHybrid } from '../api';
-import { TYPE_META, typeOf, baseName, folderName, locationLabel } from '../lib/format';
+import { TYPE_META, typeOf, baseName, folderName, formatTimestamp } from '../lib/format';
 import Preview from '../components/Preview';
 import './SearchPage.css';
 
 const TYPE_FILTERS = [
   { value: null, label: 'Everything' },
-  { value: 'video', label: 'Lectures', icon: TYPE_META.video.icon },
-  { value: 'pdf', label: 'Slides', icon: TYPE_META.pdf.icon },
-  { value: 'note', label: 'Notes', icon: TYPE_META.note.icon },
+  { value: 'video', label: 'Lectures' },
+  { value: 'pdf', label: 'Slides' },
+  { value: 'note', label: 'Notes' },
 ];
 
 // RRF scores below this only appeared low in one ranking: shown on request.
@@ -30,21 +30,29 @@ function Highlight({ text, query }) {
   );
 }
 
+// The locator: where in the file the hit is. Figures in mono, words in the body face.
+function Locator({ item }) {
+  const t = typeOf(item);
+  if (t === 'video' && item.start != null) return <span className="num">{formatTimestamp(Number(item.start))}</span>;
+  if (t === 'pdf' && item.start != null) return <span>p. <span className="num">{item.start}</span></span>;
+  return <span className="locator-word">{TYPE_META[t].label.toLowerCase()}</span>;
+}
+
 export default function SearchPage() {
   const { folders, stats } = useOutletContext();
+  const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState('');
   const [lastQuery, setLastQuery] = useState('');
-  const [type, setType] = useState(null);
-  const [course, setCourse] = useState('');
+  const [type, setType] = useState(params.get('type') || null);
+  const [course, setCourse] = useState(params.get('course') || '');
   const [results, setResults] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [selected, setSelected] = useState(null);
   const [showWeak, setShowWeak] = useState(false);
   const inputRef = useRef(null);
-  const [params, setParams] = useSearchParams();
 
-  // Searches are linkable: #/?q=entropy runs on load
+  // Searches are linkable: #/?q=entropy&type=pdf runs on load
   useEffect(() => {
     const q = params.get('q');
     if (q) { setQuery(q); runSearch(q); }
@@ -78,13 +86,16 @@ export default function SearchPage() {
       });
       setResults(data.items || []);
       setLastQuery(q.trim());
-      setParams({ q: q.trim() }, { replace: true });
+      const next = { q: q.trim() };
+      if (t) next.type = t;
+      if (c) next.course = c;
+      setParams(next, { replace: true });
     } catch (err) {
       setResults(null);
       setError(
         err.response
           ? err.response.data?.error?.message || 'Search failed. Check that the AI models are downloaded.'
-          : "Can't reach the TOBU engine. Is the backend running?"
+          : 'TOBU’s engine is not running. Start the backend, then search again.'
       );
     } finally {
       setLoading(false);
@@ -104,6 +115,7 @@ export default function SearchPage() {
   }, [results]);
   const shown = showWeak || strong.length === 0 ? [...strong, ...weak] : strong;
   const libraryEmpty = folders && stats.total === 0;
+  const count = strong.length || (results?.length ?? 0);
 
   // Arrow keys move through results
   const onListKey = (e) => {
@@ -115,38 +127,44 @@ export default function SearchPage() {
     }
   };
 
+  const current = selected != null ? shown[selected] : null;
+
   return (
-    <div className="search-page">
-      <section className="search-main" onKeyDown={onListKey}>
-        <form
-          className="search-bar"
-          onSubmit={(e) => { e.preventDefault(); runSearch(); }}
-        >
-          <span className="material-symbols-outlined">search</span>
+    <div className="search">
+      <section className="search-index" onKeyDown={onListKey} aria-label="Search">
+        <form className="search-form" onSubmit={(e) => { e.preventDefault(); runSearch(); }}>
+          <label htmlFor="search-q" className="visually-hidden">Search your library</label>
           <input
+            id="search-q"
             ref={inputRef}
+            type="search"
+            name="q"
+            autoComplete="off"
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Ask your lectures, slides and notes…"
-            aria-label="Search"
+            placeholder="Ask your lectures, slides and notes"
           />
-          {loading
-            ? <span className="material-symbols-outlined spin">progress_activity</span>
-            : <kbd>Enter</kbd>}
+          <button type="submit" className="btn btn--primary" disabled={loading || !query.trim()} aria-busy={loading}>
+            {loading ? <span className="material-symbols-outlined spin" aria-hidden="true">progress_activity</span> : null}
+            Search
+          </button>
         </form>
 
         <div className="search-filters">
-          {TYPE_FILTERS.map((f) => (
-            <button
-              key={f.label}
-              className={`chip ${type === f.value ? 'chip--active' : ''}`}
-              onClick={() => pickType(f.value)}
-            >
-              {f.icon && <span className="material-symbols-outlined">{f.icon}</span>}
-              {f.label}
-            </button>
-          ))}
+          <div className="search-types" role="group" aria-label="Kind of file">
+            {TYPE_FILTERS.map((f) => (
+              <button
+                key={f.label}
+                type="button"
+                aria-pressed={type === f.value}
+                className="search-type"
+                onClick={() => pickType(f.value)}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
           {folders?.length > 1 && (
             <select
               className="search-course"
@@ -160,28 +178,41 @@ export default function SearchPage() {
           )}
         </div>
 
-        <div className="search-results" role="listbox" tabIndex={-1}>
+        <div className="search-body">
           {error && (
-            <div className="error-banner">
-              <span className="material-symbols-outlined">error</span>{error}
+            <div className="notice notice--error" role="alert">
+              <span className="material-symbols-outlined" aria-hidden="true">error</span>{error}
             </div>
           )}
 
-          {!results && !error && (libraryEmpty ? (
+          {loading && !results && (
+            <ul className="hits" aria-hidden="true">
+              {[0, 1, 2, 3].map((i) => (
+                <li key={i} className="hit hit--skeleton">
+                  <span className="skeleton" style={{ width: '3.5em' }} />
+                  <span className="hit-text">
+                    <span className="skeleton" style={{ width: '45%' }} />
+                    <span className="skeleton" style={{ width: '90%' }} />
+                    <span className="skeleton" style={{ width: '70%' }} />
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {!results && !error && !loading && (libraryEmpty ? (
             <div className="empty">
-              <span className="material-symbols-outlined">school</span>
               <h2>Add your first course</h2>
-              <p>Point TOBU at a folder of lecture recordings, slides and notes. It transcribes and indexes everything on this computer, so you can search what was said.</p>
+              <p>Point TOBU at a folder of lecture recordings, slides and notes. It transcribes and indexes them on this computer, so you can search what was said.</p>
               <Link to="/library" className="btn btn--primary">Go to Library</Link>
             </div>
           ) : (
             <div className="empty">
-              <span className="material-symbols-outlined">manage_search</span>
-              <h2>Search by meaning, not just keywords</h2>
-              <p>Ask a question the way you'd ask a classmate. TOBU jumps to the moment in the lecture or the page in the slides.</p>
+              <h2>Ask it the way you’d ask a classmate</h2>
+              <p>TOBU searches by meaning and jumps to the moment in the lecture or the page in the slides.</p>
               <div className="search-examples">
                 {EXAMPLES.map((q) => (
-                  <button key={q} className="chip" onClick={() => tryExample(q)}>{q}</button>
+                  <button key={q} type="button" className="link" onClick={() => tryExample(q)}>{q}</button>
                 ))}
               </div>
             </div>
@@ -189,68 +220,66 @@ export default function SearchPage() {
 
           {results && results.length === 0 && (
             <div className="empty">
-              <span className="material-symbols-outlined">search_off</span>
               <h2>Nothing found for “{lastQuery}”</h2>
-              <p>Try different words, or remove the filters.{stats.pending.length ? ' Some files are still being indexed.' : ''}</p>
+              <p>Try other words, or clear the filters.{stats.pending.length ? ' Some files are still being indexed.' : ''}</p>
             </div>
           )}
 
           {results && results.length > 0 && (
-            <p className="search-count">
-              {strong.length || results.length} result{(strong.length || results.length) === 1 ? '' : 's'} for “{lastQuery}”
-            </p>
-          )}
-
-          {shown.map((item, i) => {
-            const t = typeOf(item);
-            const meta = TYPE_META[t];
-            const loc = locationLabel(item);
-            const course = folderName(item.file_path);
-            return (
-              <button
-                key={`${item.file_path}-${item.start}-${i}`}
-                role="option"
-                aria-selected={selected === i}
-                className={`result ${selected === i ? 'result--active' : ''} ${item.score < STRONG_MATCH ? 'result--weak' : ''}`}
-                onClick={() => setSelected(i)}
-              >
-                <span className={`material-symbols-outlined result-icon ${meta.className}`}>{meta.icon}</span>
-                <span className="result-body">
-                  <span className="result-head">
-                    <span className="result-title">{item.file_name || baseName(item.file_path)}</span>
-                    {loc && <span className="result-loc">{loc}</span>}
-                  </span>
-                  {item.text && (
-                    <span className="result-snippet"><Highlight text={item.text} query={lastQuery} /></span>
-                  )}
-                  <span className="result-meta">
-                    {meta.label}{course && ` · ${course}`}
-                  </span>
-                </span>
-              </button>
-            );
-          })}
-
-          {!showWeak && strong.length > 0 && weak.length > 0 && (
-            <button className="btn btn--ghost search-more" onClick={() => setShowWeak(true)}>
-              <span className="material-symbols-outlined">expand_more</span>
-              Show {weak.length} weaker match{weak.length === 1 ? '' : 'es'}
-            </button>
+            <>
+              <div className="hits-head">
+                <span>Where</span>
+                <span><span className="num">{count}</span> result{count === 1 ? '' : 's'} for “{lastQuery}”</span>
+              </div>
+              <ul className="hits" role="listbox" aria-label="Results">
+                {shown.map((item, i) => {
+                  const t = typeOf(item);
+                  const course = folderName(item.file_path);
+                  return (
+                    <li key={`${item.file_path}-${item.start}-${i}`}>
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={selected === i}
+                        className={`hit ${item.score < STRONG_MATCH ? 'hit--weak' : ''}`}
+                        onClick={() => setSelected(i)}
+                      >
+                        <span className="hit-where"><Locator item={item} /></span>
+                        <span className="hit-text">
+                          <span className="hit-title">{item.file_name || baseName(item.file_path)}</span>
+                          {item.text && (
+                            <span className="hit-snippet"><Highlight text={item.text} query={lastQuery} /></span>
+                          )}
+                          <span className="hit-meta">
+                            <span>{TYPE_META[t].label}</span>
+                            {course && <span>{course}</span>}
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              {!showWeak && strong.length > 0 && weak.length > 0 && (
+                <button type="button" className="link search-more" onClick={() => setShowWeak(true)}>
+                  Show {weak.length} weaker match{weak.length === 1 ? '' : 'es'}
+                </button>
+              )}
+            </>
           )}
         </div>
       </section>
 
-      <aside className={`search-preview ${selected != null && shown[selected] ? 'search-preview--open' : ''}`}>
-        {selected != null && shown[selected] ? (
+      <aside className="search-sheet" aria-label="Preview">
+        {current ? (
           <Preview
-            key={`${shown[selected].file_path}-${shown[selected].start}`}
-            item={shown[selected]}
+            key={`${current.file_path}-${current.start}`}
+            item={current}
             onClose={() => setSelected(null)}
           />
         ) : (
-          <div className="empty">
-            <span className="material-symbols-outlined">play_circle</span>
-            <p>Pick a result to play the lecture from that moment or open the slide.</p>
+          <div className="sheet-idle">
+            <p>Pick a result. Lectures play from the matched moment; slides open on the matched page.</p>
           </div>
         )}
       </aside>

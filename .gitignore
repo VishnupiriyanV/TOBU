@@ -49,3 +49,5 @@ pnpm-debug.log*
 *.sw?
 # electron-builder output
 release/
+.hallmark/
+docs/

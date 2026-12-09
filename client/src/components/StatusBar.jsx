@@ -5,34 +5,37 @@ import './StatusBar.css';
 export default function StatusBar({ library }) {
   const { stats, offline, folders } = library;
 
-  let dot = 'ok';
   let text;
+  let tone = '';
   if (offline) {
-    dot = 'err';
-    text = "Can't reach the TOBU engine. Is the backend running?";
+    tone = 'error';
+    text = 'Engine not running';
   } else if (!folders) {
-    dot = 'idle';
     text = 'Connecting…';
   } else if (stats.pending.length) {
-    dot = 'busy';
     const r = stats.running;
-    text = `Indexing ${stats.pending.length} file${stats.pending.length > 1 ? 's' : ''}`;
-    if (r) text += ` · ${stageLabel(r.stage)} ${r.file_name} (${Math.round(r.progress || 0)}%)`;
+    text = r
+      ? `${stageLabel(r.stage)} ${r.file_name}`
+      : `${stats.pending.length} file${stats.pending.length > 1 ? 's' : ''} waiting`;
   } else if (stats.total === 0) {
-    dot = 'idle';
     text = 'Library is empty';
   } else {
-    text = `${stats.ready} file${stats.ready === 1 ? '' : 's'} ready to search`;
+    text = `${stats.ready} file${stats.ready === 1 ? '' : 's'} searchable`;
   }
 
   return (
-    <footer className="statusbar">
-      <span className={`statusbar-dot statusbar-dot--${dot}`} />
-      <span className="statusbar-text">{text}</span>
-      {stats.failed > 0 && !offline && (
-        <span className="statusbar-failed">{stats.failed} failed</span>
+    <div className={`status ${tone ? `status--${tone}` : ''}`} role="status">
+      <span className="status-text">{text}</span>
+      {stats.running && !offline && (
+        <span className="status-progress" aria-label={`${Math.round(stats.running.progress || 0)} percent`}>
+          <span className="status-track"><span style={{ transform: `scaleX(${(stats.running.progress || 0) / 100})` }} /></span>
+          <span className="num">{Math.round(stats.running.progress || 0)}%</span>
+        </span>
       )}
-      <span className="statusbar-right">Private · runs on this computer</span>
-    </footer>
+      {stats.pending.length > 1 && !offline && stats.running && (
+        <span className="status-more num">+{stats.pending.length - 1}</span>
+      )}
+      {stats.failed > 0 && !offline && <span className="status-failed">{stats.failed} failed</span>}
+    </div>
   );
 }
