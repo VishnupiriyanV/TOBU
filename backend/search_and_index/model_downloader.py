@@ -113,6 +113,42 @@ def mark_gpu_unavailable():
     """The GPU failed at run time (out of memory, another program using it): use the
     CPU, and in auto mode the fast model, for the rest of this session."""
     _GPU["ok"] = False
+    _GPU["failed"] = True
+
+
+def torch_device():
+    """Where the PyTorch models (text embedder, vision model, summarizer) run."""
+    if _GPU.get("failed"):
+        return "cpu"
+    try:
+        import torch
+        return "cuda" if torch.cuda.is_available() else "cpu"
+    except Exception:
+        return "cpu"
+
+
+def is_gpu_out_of_memory(error):
+    text = f"{type(error).__name__} {error}".lower()
+    return "out of memory" in text or "outofmemoryerror" in text
+
+
+def run_on_gpu_or_cpu(model, call):
+    """call(model) on the model's device; if the GPU runs out of memory (often another
+    program is using it), move the model to the CPU for the session and run it again."""
+    try:
+        return call(model)
+    except Exception as e:
+        if not (str(getattr(model, "device", "")).startswith("cuda") and is_gpu_out_of_memory(e)):
+            raise
+        print(f"[TOBU] GPU out of memory ({type(model).__name__}); continuing on the CPU")
+        mark_gpu_unavailable()
+        model.to("cpu")
+        try:
+            import torch
+            torch.cuda.empty_cache()
+        except Exception:
+            pass
+        return call(model)
 
 
 def whisper_key():

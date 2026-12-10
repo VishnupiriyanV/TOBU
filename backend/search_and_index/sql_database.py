@@ -313,6 +313,12 @@ def should_process(file_path):
         return True, current_hash
     return row[0] != current_hash, current_hash
 
+def forget_file_hash(file_path):
+    """After a failed run: the next attempt must index the file again, not skip it as unchanged."""
+    with sqlite3.connect(DATABASE_PATH) as connection:
+        connection.execute("UPDATE media_files SET file_hash = NULL WHERE file_path = ?", (file_path,))
+
+
 def delete_file_records(file_path):
     """Remove a file's records from media_files and transcripts_fts."""
     with sqlite3.connect(DATABASE_PATH) as connection:

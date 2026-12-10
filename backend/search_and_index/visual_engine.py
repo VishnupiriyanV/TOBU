@@ -17,11 +17,11 @@ from PIL import Image
 
 if __package__:
     from backend.search_and_index.semantic_engine import VECTOR_DB_PATH
-    from backend.search_and_index.model_downloader import MODEL_VISUAL_PATH
+    from backend.search_and_index.model_downloader import MODEL_VISUAL_PATH, run_on_gpu_or_cpu, torch_device
     from backend.search_and_index import ocr
 else:
     from semantic_engine import VECTOR_DB_PATH
-    from model_downloader import MODEL_VISUAL_PATH
+    from model_downloader import MODEL_VISUAL_PATH, run_on_gpu_or_cpu, torch_device
     import ocr
 
 INTERVAL_SECONDS = 2.0   # one frame every 2 seconds
@@ -47,30 +47,22 @@ PAGES_TABLE = "slide_pages"
 _visual_model = None
 
 
-def _device():
-    try:
-        import torch
-        return "cuda" if torch.cuda.is_available() else "cpu"
-    except Exception:
-        return "cpu"
-
-
 def get_visual_model():
     global _visual_model
     if _visual_model is None:
         if not os.path.exists(MODEL_VISUAL_PATH):
             raise RuntimeError("The vision model is not downloaded yet. Open TOBU's setup and download the models.")
         from sentence_transformers import SentenceTransformer
-        _visual_model = SentenceTransformer(MODEL_VISUAL_PATH, device=_device(), model_kwargs={"local_files_only": True})
+        _visual_model = SentenceTransformer(MODEL_VISUAL_PATH, device=torch_device(), model_kwargs={"local_files_only": True})
     return _visual_model
 
 
 def encode_images(images):
-    return get_visual_model().encode(images, batch_size=ENCODE_BATCH, normalize_embeddings=True, convert_to_numpy=True)
+    return run_on_gpu_or_cpu(get_visual_model(), lambda m: m.encode(images, batch_size=ENCODE_BATCH, normalize_embeddings=True, convert_to_numpy=True))
 
 
 def encode_text(text):
-    return get_visual_model().encode([text], normalize_embeddings=True, convert_to_numpy=True)[0]
+    return run_on_gpu_or_cpu(get_visual_model(), lambda m: m.encode([text], normalize_embeddings=True, convert_to_numpy=True))[0]
 
 
 def _table(db, name):

@@ -6,9 +6,9 @@ import pandas as pd
 import os
 
 if __package__:
-    from backend.search_and_index.model_downloader import MODEL_SEMANTIC_PATH
+    from backend.search_and_index.model_downloader import MODEL_SEMANTIC_PATH, run_on_gpu_or_cpu, torch_device
 else:
-    from model_downloader import MODEL_SEMANTIC_PATH
+    from model_downloader import MODEL_SEMANTIC_PATH, run_on_gpu_or_cpu, torch_device
 
 MODULE_DIR = os.path.dirname(os.path.abspath(__file__))
 import sys
@@ -30,6 +30,7 @@ def get_model():
             raise RuntimeError(f"Semantic model not found at {MODEL_SEMANTIC_PATH}. Please run onboarding.")
         _MODEL = SentenceTransformer(
             MODEL_SEMANTIC_PATH,
+            device=torch_device(),
             model_kwargs={"local_files_only": True}
         )
     return _MODEL
@@ -41,7 +42,7 @@ def _delete_rows_by_media_id(table, media_id):
 
 #converts text to embedding
 def embed(sentences):
-    embeddings = get_model().encode(sentences, normalize_embeddings=True, batch_size=64)
+    embeddings = run_on_gpu_or_cpu(get_model(), lambda m: m.encode(sentences, normalize_embeddings=True, batch_size=64))
     return embeddings.tolist()
     
 

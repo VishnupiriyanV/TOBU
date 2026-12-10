@@ -10,6 +10,7 @@ if __package__:
     from backend.search_and_index.document_engine import process_pdf, process_file
     from backend.search_and_index.semantic_engine import save_to_vector_db, save_summary_vector, semantic_search
     from backend.search_and_index.sql_database import (
+        forget_file_hash,
         DATABASE_PATH,
         search_screen_text,
         save_screen_text,
@@ -33,6 +34,7 @@ else:
     from document_engine import process_pdf, process_file
     from semantic_engine import save_to_vector_db, save_summary_vector, semantic_search
     from sql_database import (
+        forget_file_hash,
         DATABASE_PATH,
         search_screen_text,
         save_screen_text,
@@ -203,6 +205,7 @@ def process_job(job):
 
     except Exception as e:
         traceback.print_exc()
+        forget_file_hash(path)
         if is_job_cancelled(job_id):
             return
         increment_retry(job_id)

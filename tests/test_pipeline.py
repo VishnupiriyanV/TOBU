@@ -231,3 +231,38 @@ def test_gpu_failure_switches_auto_mode_to_the_fast_model():
     finally:
         md._GPU.clear()
         md._GPU.update(saved)
+
+
+def test_models_move_to_the_cpu_when_the_gpu_is_full():
+    import model_downloader as md
+
+    class Model:
+        device = "cuda:0"
+
+        def to(self, device):
+            self.device = device
+
+    def encode(m):
+        if m.device.startswith("cuda"):
+            raise RuntimeError("CUDA out of memory. Tried to allocate 20.00 MiB")
+        return "vectors"
+
+    saved = dict(md._GPU)
+    try:
+        model = Model()
+        assert md.run_on_gpu_or_cpu(model, encode) == "vectors" and model.device == "cpu"
+        assert md.torch_device() == "cpu"  # models loaded later start on the CPU
+        with pytest.raises(ValueError):  # other errors are not hidden
+            md.run_on_gpu_or_cpu(Model(), lambda m: (_ for _ in ()).throw(ValueError("bad input")))
+    finally:
+        md._GPU.clear()
+        md._GPU.update(saved)
+
+
+def test_failed_file_is_indexed_again_not_skipped(tmp_path):
+    path = str(tmp_path / "slides.pdf")
+    open(path, "wb").write(b"x")
+    db.save_doc_to_db(path, "slides.pdf", [{"text": "hello", "page": 1}], source_type="pdf")
+    assert db.should_process(path)[0] is False  # saved: unchanged
+    db.forget_file_hash(path)  # what a failed job does
+    assert db.should_process(path)[0] is True
