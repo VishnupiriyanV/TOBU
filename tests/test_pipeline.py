@@ -26,6 +26,7 @@ def fresh_db(tmp_path):
     db.THUMBNAIL_PATH = str(tmp_path / "thumbs")
     db.lancedb.connect = lambda p: (_ for _ in ()).throw(RuntimeError("no vector store in tests"))
     db.initialize_db()
+    db._on_disk = os.path.exists
     yield
 
 
@@ -87,6 +88,15 @@ def test_library_reports_time_left_and_searchable_so_far(tmp_path):
     f = db.list_library()[0]["files"][0]
     assert f["eta_seconds"] == 600 and f["searchable_so_far"] is True and f["state"] == "running"
 
+
+
+def test_file_deleted_outside_tobu_is_reported_missing(tmp_path):
+    path = str(tmp_path / "gone.mp4")
+    open(path, "wb").write(b"x")
+    db.save_to_db(path, "gone.mp4", 60, [{"start": 0, "end": 5, "text": "hello"}])
+    assert db.list_library()[0]["files"][0]["state"] == "indexed"
+    os.remove(path)
+    assert db.list_library()[0]["files"][0]["state"] == "missing"
 
 # ── Keyword search ──
 def test_fts_query_ranks_phrase_then_all_words():

@@ -45,6 +45,7 @@ def normalize_result_item(item: Dict[Any, Any]) -> Dict[str, Any]:
         "passage_start": item.get("passage_start"),
         "also_shown": bool(item.get("also_shown")),
         "screen_text": item.get("screen_text"),
+        "missing": bool(item.get("file_path")) and not os.path.exists(item["file_path"]),
     }
 
 # Semantic similarity below this is "related", not "about it". Calibrated on real lectures.

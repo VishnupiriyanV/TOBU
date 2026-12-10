@@ -111,8 +111,10 @@ def save_recording(upload_path, folder, original_name="recording.webm"):
     if not os.path.isdir(folder):
         raise ValueError("Choose a course folder to save the recording into.")
     sql_database.add_course_folder(folder)
-    name = "Recording " + datetime.now().strftime("%Y-%m-%d %H.%M") + ".ogg"
-    target = os.path.join(folder, name)
+    stem = "Recording " + datetime.now().strftime("%Y-%m-%d %H.%M")
+    target, n = os.path.join(folder, stem + ".ogg"), 2
+    while os.path.exists(target):  # two recordings in the same minute
+        target, n = os.path.join(folder, f"{stem} ({n}).ogg"), n + 1
     proc = subprocess.run(
         [ffmpeg_exe(), "-nostdin", "-y", "-i", upload_path, "-vn", "-c:a", "copy", target],
         capture_output=True,
@@ -166,7 +168,8 @@ def _install_sample():
                     if total and name.endswith(".mp4"):
                         _sample["progress"] = round(0.98 * done / total, 3)
             os.replace(tmp, target)
-        with open(os.path.join(folder, "SOURCE.txt"), "w", encoding="utf-8") as f:
+        # Hidden: course scans skip it, so the attribution is not indexed as a note
+        with open(os.path.join(folder, ".SOURCE.txt"), "w", encoding="utf-8") as f:
             f.write(
                 "MIT 6.0001 Introduction to Computer Science and Programming in Python, Fall 2016.\n"
                 "Ana Bell, Eric Grimson, John Guttag. MIT OpenCourseWare.\n"

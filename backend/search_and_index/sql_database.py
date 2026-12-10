@@ -818,6 +818,10 @@ def set_setting(key, value):
         )
         connection.commit()
 
+def _on_disk(path):
+    return os.path.exists(path)
+
+
 def list_library():
     """Every file TOBU knows about, with its latest job, grouped by parent folder.
 
@@ -864,6 +868,9 @@ def list_library():
             state = "empty"
         else:
             state = job_status or "unknown"
+        if state == "indexed" and not _on_disk(path):
+            # Moved, renamed or deleted outside TOBU (or a drive that is not plugged in)
+            state = "missing"
         files.append({
             "file_path": path,
             "file_name": m.get("file_name") or os.path.basename(path),

@@ -17,6 +17,7 @@ def setup_function(_=None):
     db.THUMBNAIL_PATH = os.path.join(tmp, "thumbs")
     db.lancedb.connect = lambda p: (_ for _ in ()).throw(RuntimeError("no vector store in tests"))
     db.initialize_db()
+    db._on_disk = lambda p: True  # paths here are bookkeeping only, not real files
 
 
 def _media(path):

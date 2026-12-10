@@ -91,6 +91,11 @@ export default function Preview({ item, onClose, onOpen }) {
       </header>
 
       <div className="preview-body" ref={bodyRef}>
+        {item.missing && (
+          <div className="notice notice--error" role="alert">
+            This file was moved or deleted. Put it back to play it, or remove it in the Library. The passage below is from TOBU’s index.
+          </div>
+        )}
         {timed && (
           <div className="preview-player" ref={stickyRef}>
             <Player

@@ -244,7 +244,8 @@ python -m pytest tests
 
 ### Interface walkthrough (no models needed)
 
-Runs the interface in Chrome against a fake backend and checks 82 behaviours.
+Runs the interface in Chrome against a fake backend and checks 83 behaviours. Both suites run on every push
+(`.github/workflows/test.yml`).
 
 ```bash
 cd tests/ui && npm install
@@ -254,10 +255,12 @@ node walkthrough.mjs                   # port 8000 must be free
 
 ### Search accuracy
 
-See [Accuracy](#accuracy). With the backend running and a course indexed:
+See [Accuracy](#accuracy). Download the three lectures, their slides and MIT's captions
+(about 300 MB, into `data/eval`), add `data/eval/MIT 6.0001` as a course and let it index, then:
 
 ```bash
-python scripts/evaluate.py --captions DIR --course "DIR/MIT 6.0001"
+python scripts/fetch_eval_course.py
+python scripts/evaluate.py --captions data/eval --course "data/eval/MIT 6.0001"
 ```
 
 ### Smoke Test the API
@@ -442,10 +445,12 @@ TOBU/
 ├── watch/                        # Default vault drop folder
 ├── scripts/
 │   ├── build_backend.py          # PyInstaller build script
-│   └── evaluate.py               # Search accuracy against human captions
+│   ├── fetch_eval_course.py      # Downloads the evaluation lectures and captions
+│   ├── evaluate.py               # Search accuracy against human captions
+│   └── compare_embeddings.py     # Text-embedding models compared, English and Spanish
 ├── tests/                        # pytest backend tests; ui/ browser walkthrough
 ├── build-resources/              # App icons
-├── .github/workflows/release.yml # Installers for Windows, macOS, Linux
+├── .github/workflows/            # test.yml on every push; release.yml builds installers
 └── tobu-server.spec              # PyInstaller spec file
 ```
 

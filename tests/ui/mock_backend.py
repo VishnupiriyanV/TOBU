@@ -83,7 +83,8 @@ LIB = [] if MODE != "full" else [
         f("exam-notes.md", "note", "queued")]},
     {"folder": BIO, "name": "BIO101", "files": [
         f("Cell respiration.mp4", "video", "indexed", duration_seconds=3000, folder=BIO),
-        f("broken.mkv", "video", "failed", error_message="This file has no sound track, so there is nothing to transcribe.", folder=BIO)]}]
+        f("broken.mkv", "video", "failed", error_message="This file has no sound track, so there is nothing to transcribe.", folder=BIO),
+        f("Old recap.mp4", "video", "missing", folder=BIO)]}]
 ONB = MODE != "fresh"
 MODEL_SIZES = {"semantic": 88, "visual": 579, "summarizer": 441, "whisper_fast": 464}
 MODELS = {k: {"label": {"semantic": "Search model", "visual": "Vision model", "summarizer": "Summary model"}.get(k, "Speech model"),

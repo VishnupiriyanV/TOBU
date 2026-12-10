@@ -53,3 +53,4 @@ release/
 docs/
 tests/ui/.fixtures/
 !build-resources/icon.png
+/sample/

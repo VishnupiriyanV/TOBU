@@ -40,6 +40,8 @@ function FileState({ file, onRetry }) {
           <button type="button" className="link" onClick={onRetry}>Retry</button>
         </span>
       );
+    case 'missing':
+      return <span className="state state--err" title="Put the file back, or remove it from TOBU">Moved or deleted</span>;
     case 'empty':
       return <span className="state" title="No speech or text was found in this file">No text found</span>;
     default:

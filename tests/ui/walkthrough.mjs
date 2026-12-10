@@ -16,7 +16,7 @@ const SHOTS = join(FIX, 'shots') + '/';
 mkdirSync(SHOTS, { recursive: true });
 const APP = process.env.APP || 'http://localhost:5173/';
 const REQLOG = join(FIX, 'requests.log');
-const CHROME = process.env.CHROME || ['/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+const CHROME = process.env.CHROME || ['/usr/bin/google-chrome-stable', '/usr/bin/google-chrome', '/usr/bin/chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'].find((p) => existsSync(p));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const results = [];
@@ -27,10 +27,8 @@ async function startMock(mode) {
   await stopMock();
   mock = spawn(process.env.PYTHON || 'python3', ['-I', join(HERE, 'mock_backend.py')], { env: { ...process.env, MODE: mode }, stdio: 'ignore' });
   for (let i = 0; i < 100 && !(await up()); i += 1) await sleep(200);  // first run generates the test video
-  // The open app may have seen the engine go down during the restart; it retries every 2 s.
-  if (typeof page !== 'undefined' && page.url().startsWith('http')) {
-    await page.waitForFunction(() => !document.querySelector('.status')?.innerText.includes('not running'), { timeout: 8000 }).catch(() => {});
-  }
+  // A different backend state = a fresh app start, as when a student opens TOBU
+  if (typeof page !== 'undefined' && page.url().startsWith('http')) await page.reload({ waitUntil: 'networkidle0' });
 }
 const up = () => fetch('http://127.0.0.1:8000/api/v1/health').then(() => true, () => false);
 async function stopMock() {
@@ -215,7 +213,8 @@ try {
   // ── S2: Library ──
   await go('#/library');
   const figs = await page.$$eval('.library-figures dd', (d) => d.map((x) => x.innerText));
-  check('library figures 2 courses, 7 files, 2.8 h', figs.join(',') === '2,7,2.8', figs.join(','));
+  check('library figures 2 courses, 8 files, 2.8 h', figs.join(',') === '2,8,2.8', figs.join(','));
+  check('a file deleted outside TOBU says so', (await page.$$eval('tbody tr', (rs) => rs.find((r) => r.innerText.includes('Old recap'))?.innerText || '')).includes('Moved or deleted'));
   check('two course tables', (await count('table.files')) === 2);
   check('failed file explains in plain words', ((await text('.files-error')) || '').includes('no sound track'), await text('.files-error'));
   const running = await page.$$eval('tbody tr', (rs) => rs.find((r) => r.innerText.includes('Backpropagation'))?.innerText || '');
@@ -381,4 +380,5 @@ try {
   await stopMock();
   const failed = results.filter((r) => !r.ok).length;
   console.log(`\n${results.length - failed}/${results.length} passed`);
+  process.exitCode = failed ? 1 : 0;
 }

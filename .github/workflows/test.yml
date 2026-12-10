@@ -1,0 +1,54 @@
+# Runs on every push and pull request: backend tests, then the interface walkthrough
+# in Chrome against the mock backend (no ML models needed for either).
+name: Test
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/search_and_index/requirements.txt
+      - name: Dependencies (CPU torch)
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r backend/search_and_index/requirements.txt pytest
+      - run: python -m pytest tests -q
+
+  interface:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: |
+            client/package-lock.json
+            tests/ui/package-lock.json
+      - name: Dependencies
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          npm --prefix client ci
+          npm --prefix tests/ui ci
+      - name: Lint
+        working-directory: client
+        run: npx eslint src
+      - name: Walkthrough
+        run: |
+          npm --prefix client run dev -- --port 5173 --strictPort &
+          for i in $(seq 60); do curl -sf -o /dev/null http://localhost:5173 && break; sleep 1; done
+          cd tests/ui && node walkthrough.mjs
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: walkthrough-screenshots
+          path: tests/ui/.fixtures/shots
