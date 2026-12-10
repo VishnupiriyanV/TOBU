@@ -17,11 +17,11 @@ from PIL import Image
 
 if __package__:
     from backend.search_and_index.semantic_engine import VECTOR_DB_PATH
-    from backend.search_and_index.model_downloader import MODEL_VISUAL_PATH, run_on_gpu_or_cpu, torch_device
+    from backend.search_and_index.model_downloader import MODEL_VISUAL_PATH, load_on_gpu_or_cpu, run_on_gpu_or_cpu
     from backend.search_and_index import ocr
 else:
     from semantic_engine import VECTOR_DB_PATH
-    from model_downloader import MODEL_VISUAL_PATH, run_on_gpu_or_cpu, torch_device
+    from model_downloader import MODEL_VISUAL_PATH, load_on_gpu_or_cpu, run_on_gpu_or_cpu
     import ocr
 
 INTERVAL_SECONDS = 2.0   # one frame every 2 seconds
@@ -53,7 +53,8 @@ def get_visual_model():
         if not os.path.exists(MODEL_VISUAL_PATH):
             raise RuntimeError("The vision model is not downloaded yet. Open TOBU's setup and download the models.")
         from sentence_transformers import SentenceTransformer
-        _visual_model = SentenceTransformer(MODEL_VISUAL_PATH, device=torch_device(), model_kwargs={"local_files_only": True})
+        _visual_model = load_on_gpu_or_cpu(
+            lambda device: SentenceTransformer(MODEL_VISUAL_PATH, device=device, model_kwargs={"local_files_only": True}))
     return _visual_model
 
 

@@ -6,9 +6,9 @@ import pandas as pd
 import os
 
 if __package__:
-    from backend.search_and_index.model_downloader import MODEL_SEMANTIC_PATH, run_on_gpu_or_cpu, torch_device
+    from backend.search_and_index.model_downloader import MODEL_SEMANTIC_PATH, load_on_gpu_or_cpu, run_on_gpu_or_cpu
 else:
-    from model_downloader import MODEL_SEMANTIC_PATH, run_on_gpu_or_cpu, torch_device
+    from model_downloader import MODEL_SEMANTIC_PATH, load_on_gpu_or_cpu, run_on_gpu_or_cpu
 
 MODULE_DIR = os.path.dirname(os.path.abspath(__file__))
 import sys
@@ -28,11 +28,8 @@ def get_model():
     if _MODEL is None:
         if not os.path.exists(MODEL_SEMANTIC_PATH):
             raise RuntimeError(f"Semantic model not found at {MODEL_SEMANTIC_PATH}. Please run onboarding.")
-        _MODEL = SentenceTransformer(
-            MODEL_SEMANTIC_PATH,
-            device=torch_device(),
-            model_kwargs={"local_files_only": True}
-        )
+        _MODEL = load_on_gpu_or_cpu(
+            lambda device: SentenceTransformer(MODEL_SEMANTIC_PATH, device=device, model_kwargs={"local_files_only": True}))
     return _MODEL
 
 

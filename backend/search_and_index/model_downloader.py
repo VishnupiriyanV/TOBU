@@ -132,6 +132,28 @@ def is_gpu_out_of_memory(error):
     return "out of memory" in text or "outofmemoryerror" in text
 
 
+def _free_gpu():
+    try:
+        import torch
+        torch.cuda.empty_cache()
+    except Exception:
+        pass
+
+
+def load_on_gpu_or_cpu(build):
+    """build(device) on the GPU if there is one; if loading runs out of GPU memory, load on the CPU."""
+    device = torch_device()
+    try:
+        return build(device)
+    except Exception as e:
+        if device == "cpu" or not is_gpu_out_of_memory(e):
+            raise
+        print("[TOBU] GPU out of memory while loading a model; continuing on the CPU")
+        mark_gpu_unavailable()
+        _free_gpu()
+        return build("cpu")
+
+
 def run_on_gpu_or_cpu(model, call):
     """call(model) on the model's device; if the GPU runs out of memory (often another
     program is using it), move the model to the CPU for the session and run it again."""
@@ -143,11 +165,7 @@ def run_on_gpu_or_cpu(model, call):
         print(f"[TOBU] GPU out of memory ({type(model).__name__}); continuing on the CPU")
         mark_gpu_unavailable()
         model.to("cpu")
-        try:
-            import torch
-            torch.cuda.empty_cache()
-        except Exception:
-            pass
+        _free_gpu()
         return call(model)
 
 

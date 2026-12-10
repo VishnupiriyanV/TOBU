@@ -266,3 +266,21 @@ def test_failed_file_is_indexed_again_not_skipped(tmp_path):
     assert db.should_process(path)[0] is False  # saved: unchanged
     db.forget_file_hash(path)  # what a failed job does
     assert db.should_process(path)[0] is True
+
+
+def test_model_loads_on_the_cpu_when_the_gpu_is_full(monkeypatch):
+    import model_downloader as md
+    saved = dict(md._GPU)
+    monkeypatch.setattr(md, "torch_device", lambda: "cpu" if md._GPU.get("failed") else "cuda")
+
+    def build(device):
+        if device == "cuda":
+            raise RuntimeError("CUDA out of memory. Tried to allocate 20.00 MiB")
+        return f"model on {device}"
+
+    try:
+        assert md.load_on_gpu_or_cpu(build) == "model on cpu"
+        assert md._GPU.get("failed") is True
+    finally:
+        md._GPU.clear()
+        md._GPU.update(saved)

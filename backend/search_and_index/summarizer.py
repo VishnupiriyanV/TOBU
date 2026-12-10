@@ -3,9 +3,9 @@ import torch
 import os
 
 if __package__:
-    from backend.search_and_index.model_downloader import MODEL_SUMMARIZER_PATH, run_on_gpu_or_cpu, torch_device
+    from backend.search_and_index.model_downloader import MODEL_SUMMARIZER_PATH, load_on_gpu_or_cpu, run_on_gpu_or_cpu
 else:
-    from model_downloader import MODEL_SUMMARIZER_PATH, run_on_gpu_or_cpu, torch_device
+    from model_downloader import MODEL_SUMMARIZER_PATH, load_on_gpu_or_cpu, run_on_gpu_or_cpu
 
 
 _tokenizer = None
@@ -17,7 +17,7 @@ def get_summarizer():
         if not os.path.exists(MODEL_SUMMARIZER_PATH):
             raise RuntimeError(f"Summarizer model not found at {MODEL_SUMMARIZER_PATH}. Please run onboarding.")
         _tokenizer = AutoTokenizer.from_pretrained(MODEL_SUMMARIZER_PATH)
-        _model = AutoModelForSeq2SeqLM.from_pretrained(MODEL_SUMMARIZER_PATH).to(torch_device())
+        _model = load_on_gpu_or_cpu(lambda device: AutoModelForSeq2SeqLM.from_pretrained(MODEL_SUMMARIZER_PATH).to(device))
         _model.eval()
     return _tokenizer, _model
 

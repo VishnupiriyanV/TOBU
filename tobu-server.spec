@@ -14,6 +14,7 @@ datas_list += collect_data_files('sentence_transformers')
 datas_list += collect_data_files('torch')
 datas_list += collect_data_files('transformers')
 datas_list += collect_data_files('tokenizers')
+datas_list += collect_data_files('kernels')  # transformers imports it; reads python_depends.json at import
 datas_list += collect_data_files('lancedb')
 datas_list += collect_data_files('pyarrow')
 datas_list += collect_data_files('cv2')
@@ -41,10 +42,17 @@ for pkg_name in ['nvidia.cublas', 'nvidia.cudnn']:
             bin_dir = os.path.join(pkg_root, 'bin')
             if os.path.exists(bin_dir):
                 for f in os.listdir(bin_dir):
-                    if f.endswith('.dll'):  # Windows; Linux wheels keep .so files under lib/ and are found by ctranslate2
-                        dll_path = os.path.join(bin_dir, f)
-                        # Place directly in the root distribution folder
-                        binaries_list.append((dll_path, '.'))
+                    if f.endswith('.dll'):  # Windows: next to the executable
+                        binaries_list.append((os.path.join(bin_dir, f), '.'))
+                        print(f"[TOBU BUILD] Found GPU dependency: {f}")
+            # Linux: CUDA 12 libraries for CTranslate2 (PyTorch may bring a different CUDA).
+            # model_downloader._load_cuda_libraries preloads them from _internal/nvidia/<pkg>/lib.
+            lib_dir = os.path.join(pkg_root, 'lib')
+            if os.name != 'nt' and os.path.isdir(lib_dir):
+                dest = os.path.join('nvidia', pkg_name.split('.')[1], 'lib')
+                for f in os.listdir(lib_dir):
+                    if '.so' in f and not f.startswith('libnvblas'):
+                        binaries_list.append((os.path.join(lib_dir, f), dest))
                         print(f"[TOBU BUILD] Found GPU dependency: {f}")
     except (Exception, ImportError) as e:
         print(f"[TOBU BUILD] Warning: Could not collect {pkg_name} DLLs: {e}")
@@ -83,7 +91,6 @@ a = Analysis(
         'pydantic_core',
         'sqlite3',
         'watchdog',
-        'python-multipart',
         
         # Heavy ML & Processing Libraries
         'sentence_transformers', 
