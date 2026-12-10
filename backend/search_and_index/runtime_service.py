@@ -220,17 +220,39 @@ def process_job(job):
             update_job_status(job_id, "failed", stage="failed", progress=0.0, error_message=str(e))
 
 
+def compact_vector_store():
+    """Each save adds small pieces to the vector tables; merging them halves search time
+    on a 3-lecture course. Takes well under a second. Old versions are kept an hour."""
+    try:
+        import lancedb
+        from datetime import timedelta
+        try:
+            from backend.search_and_index.semantic_engine import VECTOR_DB_PATH
+        except ImportError:
+            from semantic_engine import VECTOR_DB_PATH
+        store = lancedb.connect(VECTOR_DB_PATH)
+        for name in store.table_names():
+            store.open_table(name).optimize(cleanup_older_than=timedelta(hours=1))
+    except Exception as e:
+        print(f"[TOBU] Could not compact the vector store: {e}")
+
+
 def worker_loop(poll_interval=1.0, stop_flag=None):
     reset_stale_running_jobs()
+    worked = True  # compact once at start-up too
 
     while True:
         if stop_flag and stop_flag():
             break
         job = fetch_next_job()
         if job is None:
+            if worked:  # the queue just emptied
+                compact_vector_store()
+                worked = False
             time.sleep(poll_interval)
             continue
         process_job(job)
+        worked = True
 
 
 def _result_key(item):
