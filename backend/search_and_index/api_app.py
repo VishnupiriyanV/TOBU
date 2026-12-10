@@ -9,6 +9,7 @@ from backend.search_and_index.api_routes_jobs import router as jobs_router
 from backend.search_and_index.api_routes_search import router as search_router
 from backend.search_and_index.api_routes_ingest import router as ingest_router
 from backend.search_and_index.api_routes_media import router as media_router
+from backend.search_and_index.api_routes_study import router as study_router
 import os
 
 import sys
@@ -117,6 +118,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Before the media router: its /media/{media_id} would swallow /media/transcript
+app.include_router(study_router)
 app.include_router(system_router)
 app.include_router(jobs_router)
 app.include_router(search_router)

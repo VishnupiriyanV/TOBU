@@ -1,5 +1,6 @@
 from fastapi import APIRouter, HTTPException
 import asyncio
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from backend.search_and_index.api_models import EnvelopeSuccess, EnvelopeError, ErrorBody
 from backend.search_and_index import api_service
@@ -205,18 +206,33 @@ async def set_onboarding_completed(payload: dict):
 
 @router.get("/system/models/status", response_model=EnvelopeSuccess)
 async def get_models_status():
-    import os
+    """Every model this machine needs (the speech model depends on its GPU), with bytes downloaded."""
     from backend.search_and_index import model_downloader
-    status = {
-        "semantic": os.path.exists(model_downloader.MODEL_SEMANTIC_PATH),
-        "visual": os.path.exists(model_downloader.MODEL_VISUAL_PATH),
-        "summarizer": os.path.exists(model_downloader.MODEL_SUMMARIZER_PATH),
-    }
-    return {"ok": True, "data": status}
+    return {"ok": True, "data": model_downloader.status()}
+
 
 @router.post("/system/models/download", response_model=EnvelopeSuccess)
 async def download_models():
     from backend.search_and_index import model_downloader
-    # We run this in the background thread to avoid blocking the API
-    executor.submit(model_downloader.ensure_all_models)
-    return {"ok": True, "data": {"message": "Download started in background"}}
+    threading.Thread(target=model_downloader.ensure_all_models, daemon=True, name="tobu-models").start()
+    return {"ok": True, "data": {"message": "Download started"}}
+
+
+@router.get("/system/settings", response_model=EnvelopeSuccess)
+async def get_settings():
+    from backend.search_and_index import model_downloader
+    return {"ok": True, "data": {
+        "transcription_quality": api_service.get_app_setting("transcription_quality", "auto"),
+        "gpu": model_downloader.has_gpu(),
+        "speech_model": model_downloader.whisper_key(),
+    }}
+
+
+@router.post("/system/settings", response_model=EnvelopeSuccess)
+async def set_settings(payload: dict):
+    quality = payload.get("transcription_quality")
+    if quality is not None:
+        if quality not in ("auto", "fast", "best"):
+            raise HTTPException(status_code=400, detail="transcription_quality must be auto, fast or best")
+        api_service.set_app_setting("transcription_quality", quality)
+    return await get_settings()

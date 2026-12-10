@@ -4,7 +4,8 @@ starlette>=0.41.0
 
 uvicorn[standard]>=0.30.0
 
-ffmpeg-python>=0.2.0
+# FFmpeg itself is bundled by imageio-ffmpeg, so students need not install it
+imageio-ffmpeg>=0.5.0
 
 faster-whisper>=1.0.0
 ctranslate2>=4.0.0
@@ -36,3 +37,12 @@ opencv-python-headless>=4.10.0
 PyMuPDF>=1.24.0
 python-frontmatter>=1.1.0
 watchdog>=4.0.0
+
+huggingface_hub>=0.23.0
+python-multipart>=0.0.9
+
+# Lectures from YouTube and other video sites
+yt-dlp>=2024.8.6
+
+# Reading slides, code and board writing off the screen (bundled ONNX models, offline)
+rapidocr-onnxruntime>=1.3.24

@@ -1,15 +1,17 @@
 import os
-import fitz
+import pymupdf as fitz
 import frontmatter
 
 if __package__:
     from backend.search_and_index.semantic_engine import save_to_vector_db, save_summary_vector
     from backend.search_and_index.summarizer import summary_generator
     from backend.search_and_index.sql_database import save_doc_to_db
+    from backend.search_and_index.visual_engine import index_pdf_pages
 else:
     from semantic_engine import save_to_vector_db, save_summary_vector
     from summarizer import summary_generator
     from sql_database import save_doc_to_db
+    from visual_engine import index_pdf_pages
 
 
 def process_file(file_path):
@@ -62,6 +64,10 @@ def process_pdf(file_path):
     if media_id:
         save_to_vector_db(media_id, file_name, file_path, segments, summary=summary_text)
         save_summary_vector(media_id, file_name, summary_text)
+        try:
+            index_pdf_pages(file_path, media_id)
+        except Exception as e:  # page pictures only serve slide linking and screenshot search
+            print(f"[TOBU] Could not embed slide pages of {file_name}: {e}")
 
     return media_id
 

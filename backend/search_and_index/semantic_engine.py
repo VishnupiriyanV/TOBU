@@ -41,7 +41,7 @@ def _delete_rows_by_media_id(table, media_id):
 
 #converts text to embedding
 def embed(sentences):
-    embeddings = get_model().encode(sentences)
+    embeddings = get_model().encode(sentences, normalize_embeddings=True, batch_size=64)
     return embeddings.tolist()
     
 
@@ -128,7 +128,9 @@ def semantic_search(query, limit, db_path=VECTOR_DB_PATH):
             "start": r["start"],
             "end": r.get("end", r["start"]), 
             "text": r["text"],
-            "score": r["_distance"] 
+            "score": r["_distance"],
+            # Unit vectors: squared L2 distance d = 2 - 2 cos
+            "similarity": 1.0 - float(r["_distance"]) / 2.0,
         })
         
     return formatted_results

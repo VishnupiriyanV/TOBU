@@ -17,8 +17,13 @@ def get_summarizer():
         if not os.path.exists(MODEL_SUMMARIZER_PATH):
             raise RuntimeError(f"Summarizer model not found at {MODEL_SUMMARIZER_PATH}. Please run onboarding.")
         _tokenizer = AutoTokenizer.from_pretrained(MODEL_SUMMARIZER_PATH)
-        _model = AutoModelForSeq2SeqLM.from_pretrained(MODEL_SUMMARIZER_PATH)
+        _model = AutoModelForSeq2SeqLM.from_pretrained(MODEL_SUMMARIZER_PATH).to(_device())
+        _model.eval()
     return _tokenizer, _model
+
+def _device():
+    return "cuda" if torch.cuda.is_available() else "cpu"
+
 
 def summary_generator(data):
     tokenizer, model = get_summarizer()
@@ -31,9 +36,10 @@ def summary_generator(data):
     final_chunks = []
     for i in range(0, len(tokens), max_tokens):
         token_chunk = tokens[i:i + max_tokens]
-        inputs = {"input_ids": torch.tensor([token_chunk]), 
-                  "attention_mask": torch.ones(1, len(token_chunk), dtype=torch.long)}
-        summary_ids = model.generate(inputs["input_ids"], attention_mask=inputs["attention_mask"], do_sample=False)
+        ids = torch.tensor([token_chunk], device=model.device)
+        mask = torch.ones(1, len(token_chunk), dtype=torch.long, device=model.device)
+        with torch.no_grad():
+            summary_ids = model.generate(ids, attention_mask=mask, do_sample=False)
         summary = tokenizer.decode(summary_ids[0], skip_special_tokens=True)
         final_chunks.append(summary)
     final_sentence = " ".join(final_chunks)
