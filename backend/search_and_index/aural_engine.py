@@ -49,6 +49,7 @@ def _load(path, device):
 def get_whisper(force_cpu=False):
     if force_cpu:
         _WHISPER["gpu_failed"] = True
+        model_downloader.mark_gpu_unavailable()  # auto mode then picks the fast model: turbo on a CPU is ~4x slower
     key = model_downloader.whisper_key()
     want = "cuda" if model_downloader.has_gpu() and not _WHISPER["gpu_failed"] else "cpu"
     if _WHISPER["model"] is not None and _WHISPER["key"] == key and _WHISPER["device"] == want:
@@ -66,8 +67,7 @@ def get_whisper(force_cpu=False):
         if want != "cuda":
             raise
         print(f"[TOBU] GPU unavailable for Whisper ({e}); using the CPU")
-        _WHISPER["gpu_failed"] = True
-        want, model = "cpu", _load(path, "cpu")
+        return get_whisper(force_cpu=True)  # picks the model again: fast, in auto mode
     _WHISPER.update(model=model, key=key, device=want)
     return model
 
@@ -147,6 +147,7 @@ def transcribe_audio(input_path, output_path=None, on_segments=None, every=60):
             raise
         print(f"[TOBU] GPU transcription failed ({e}); retrying on the CPU")
         model = get_whisper(force_cpu=True)
+        kwargs["beam_size"] = 1 if _WHISPER["key"] == "whisper_fast" else 5
         transcript, info = run(model)
 
     return transcript, info.duration, info.language

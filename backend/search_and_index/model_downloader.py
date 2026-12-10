@@ -109,6 +109,12 @@ def has_gpu():
     return _GPU["ok"]
 
 
+def mark_gpu_unavailable():
+    """The GPU failed at run time (out of memory, another program using it): use the
+    CPU, and in auto mode the fast model, for the rest of this session."""
+    _GPU["ok"] = False
+
+
 def whisper_key():
     """Which speech model this machine uses: the setting, else best with a GPU, fast without."""
     choice = "auto"

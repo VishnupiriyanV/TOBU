@@ -205,3 +205,19 @@ def test_download_errors_read_plainly():
     import sources
     assert "sign-in" in sources._clean_error("ERROR: [youtube] abc: Private video. Sign in if you've been granted access")
     assert "can't download from this site" in sources._clean_error("ERROR: Unsupported URL: https://example.com")
+
+
+def test_gpu_failure_switches_auto_mode_to_the_fast_model():
+    import model_downloader as md
+    saved = dict(md._GPU)
+    try:
+        md._GPU["ok"] = True
+        db.set_setting("transcription_quality", "auto")
+        assert md.whisper_key() == "whisper_best"
+        md.mark_gpu_unavailable()
+        assert md.whisper_key() == "whisper_fast"
+        db.set_setting("transcription_quality", "best")  # an explicit choice is kept
+        assert md.whisper_key() == "whisper_best"
+    finally:
+        md._GPU.clear()
+        md._GPU.update(saved)
