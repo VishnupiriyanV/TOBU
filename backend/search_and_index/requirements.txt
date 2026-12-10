@@ -32,7 +32,6 @@ protobuf>=4.0.0
 numpy>=1.26.0
 
 pillow>=12.1.1
-opencv-python-headless>=4.10.0
 
 PyMuPDF>=1.24.0
 python-frontmatter>=1.1.0
