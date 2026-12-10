@@ -1,0 +1,102 @@
+# Builds the TOBU installers on every version tag (v1.2.0) and attaches them to a
+# GitHub release. Also runs by hand (Actions tab, "Run workflow") to test a build.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            torch: https://download.pytorch.org/whl/cpu
+            gpu_libs: nvidia-cublas-cu12 nvidia-cudnn-cu12   # GPU transcription for NVIDIA cards
+            target: --win
+          - os: macos-14            # Apple silicon
+            torch: ""
+            gpu_libs: ""
+            target: --mac
+          - os: ubuntu-22.04
+            torch: https://download.pytorch.org/whl/cpu
+            gpu_libs: ""
+            target: --linux
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            client/package-lock.json
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/search_and_index/requirements.txt
+
+      - name: Python dependencies
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          # CPU build of torch keeps the installer small; Whisper uses the GPU through CTranslate2
+          if [ -n "${{ matrix.torch }}" ]; then pip install torch --index-url "${{ matrix.torch }}"; fi
+          pip install -r backend/search_and_index/requirements.txt pyinstaller pytest
+          if [ -n "${{ matrix.gpu_libs }}" ]; then pip install ${{ matrix.gpu_libs }}; fi
+
+      - name: Backend tests
+        run: python -m pytest tests -q
+
+      - name: Build the interface
+        run: |
+          npm ci
+          npm --prefix client ci
+          npm run build:client
+
+      - name: Build the engine
+        run: python scripts/build_backend.py
+
+      - name: Package
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Unsigned builds: no Apple or Windows signing certificates in this repository
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: npx electron-builder ${{ matrix.target }} --publish never
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tobu-${{ matrix.os }}
+          path: |
+            release/*.exe
+            release/*.dmg
+            release/*.AppImage
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" dist/* \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "TOBU ${GITHUB_REF_NAME}" \
+            --generate-notes

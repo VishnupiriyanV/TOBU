@@ -51,3 +51,5 @@ pnpm-debug.log*
 release/
 .hallmark/
 docs/
+tests/ui/.fixtures/
+!build-resources/icon.png

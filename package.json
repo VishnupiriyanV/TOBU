@@ -1,13 +1,17 @@
 {
   "name": "tobu",
   "version": "1.0.0",
-  "description": "TOBU Desktop Application",
+  "description": "TOBU: search your lecture recordings, slides and notes, offline",
+  "author": "VishnupiriyanV",
   "main": "desktop/main.js",
   "scripts": {
     "start": "cross-env NODE_ENV=development concurrently \"npm run dev:client\" \"npm run start:electron\"",
     "dev:client": "cd client && npm run dev",
     "start:electron": "wait-on http://localhost:5173 && electron .",
-    "build:electron": "electron-builder"
+    "build:electron": "electron-builder",
+    "build:client": "npm --prefix client run build",
+    "build:backend": "python scripts/build_backend.py",
+    "dist": "npm run build:client && npm run build:backend && electron-builder --publish never"
   },
   "devDependencies": {
     "concurrently": "^9.2.1",
@@ -19,9 +23,10 @@
   "build": {
     "appId": "com.tobu.desktop",
     "productName": "TOBU",
-    "icon": "build/icon.png",
+    "icon": "build-resources/icon.png",
     "directories": {
-      "output": "release"
+      "output": "release",
+      "buildResources": "build-resources"
     },
     "files": [
       "package.json",
@@ -38,16 +43,29 @@
       }
     ],
     "win": {
-      "icon": "build/icon.ico",
-      "target": "nsis"
+      "icon": "build-resources/icon.ico",
+      "target": "nsis",
+      "artifactName": "TOBU-Setup-${version}.${ext}"
     },
     "mac": {
-      "icon": "build/icon.icns",
-      "target": "dmg"
+      "icon": "build-resources/icon.png",
+      "target": "dmg",
+      "category": "public.app-category.education",
+      "artifactName": "TOBU-${version}-${arch}.${ext}",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "TOBU records lectures from your microphone when you choose Record."
+      }
     },
     "linux": {
-      "icon": "build/icon.png",
-      "target": "AppImage"
+      "icon": "build-resources/icon.png",
+      "target": "AppImage",
+      "category": "Education",
+      "artifactName": "TOBU-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false
     }
   }
 }
