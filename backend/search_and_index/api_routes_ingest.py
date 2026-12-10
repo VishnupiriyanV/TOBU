@@ -1,4 +1,6 @@
 from fastapi import APIRouter
+from typing import Optional
+
 from pydantic import BaseModel
 
 from backend.search_and_index.api_models import EnvelopeSuccess
@@ -9,7 +11,7 @@ router = APIRouter(prefix="/api/v1/ingest", tags=["Ingest"])
 
 class FileIngestRequest(BaseModel):
 	file_path: str
-	source_type: str = "video"
+	source_type: Optional[str] = None  # inferred from the extension when omitted
 	max_retries: int = 3
 
 
@@ -44,4 +46,3 @@ async def ingest_folder(req: FolderIngestRequest):
 async def reindex_file(req: ReindexRequest):
 	data = api_service.reindex_file(req.file_path)
 	return {"ok": True, "data": data}
-

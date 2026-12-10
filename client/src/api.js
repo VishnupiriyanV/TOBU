@@ -1,9 +1,22 @@
 import axios from 'axios';
 
+// Absolute on purpose: the packaged app loads from file://, where relative URLs break.
+export const API_BASE = 'http://127.0.0.1:8000/api/v1';
+
 const api = axios.create({
-  baseURL: '/api/v1',
+  baseURL: API_BASE,
   headers: { 'Content-Type': 'application/json' },
 });
+
+// Any request that can't reach the backend tells the app at once,
+// so the status bar doesn't wait for its next poll.
+api.interceptors.response.use(
+  (res) => res,
+  (err) => {
+    if (!err.response) window.dispatchEvent(new Event('tobu:connection-lost'));
+    return Promise.reject(err);
+  },
+);
 
 // ── Unwrap envelope: { ok, data } → data ──
 const unwrap = (res) => res.data.data;
@@ -56,10 +69,22 @@ export const getMediaSegments = (id, limit = 200) =>
   api.get(`/media/${id}/segments?limit=${limit}`).then(unwrap);
 
 export const getMediaServeUrl = (filePath) => 
-  `/api/v1/media/serve?file_path=${encodeURIComponent(filePath)}`;
+  `${API_BASE}/media/serve?file_path=${encodeURIComponent(filePath)}`;
 
 export const openMediaNative = (filePath) =>
   api.post('/media/open', { file_path: filePath }).then(unwrap);
+
+// ── Library ──
+export const getLibrary = () =>
+  api.get('/library').then(unwrap);
+
+// Removes a folder's files from the index. Files on disk are never touched.
+export const removeFolder = (folderPath) =>
+  api.delete('/system/workspace-folder', { data: { folder_path: folderPath } }).then((res) => res.data);
+
+// ── Onboarding ──
+export const setOnboardingCompleted = () =>
+  api.post('/system/onboarding-completed', { completed: true }).then(unwrap);
 
 // ── System ──
 export const getHealth = () =>
@@ -81,6 +106,67 @@ export const browseFile = () =>
 
 export const browseFolder = () =>
   api.get('/system/browse-folder').then(unwrap);
+
+// Native pickers when running in the desktop app, else the backend's dialog.
+export async function pickFolder() {
+  if (window.electron?.pickFolder) return (await window.electron.pickFolder()) || '';
+  return (await browseFolder()).path || '';
+}
+
+export async function pickFiles() {
+  if (window.electron?.pickFiles) return (await window.electron.pickFiles()) || [];
+  const { path } = await browseFile();
+  return path ? [path] : [];
+}
+
+// ── Models and settings ──
+export const getModelStatus = () =>
+  api.get('/system/models/status').then(unwrap);
+
+export const downloadModels = () =>
+  api.post('/system/models/download').then(unwrap);
+
+export const getSettings = () =>
+  api.get('/system/settings').then(unwrap);
+
+export const saveSettings = (settings) =>
+  api.post('/system/settings', settings).then(unwrap);
+
+// ── Lectures from links, sample course ──
+export const ingestUrl = (url, folderPath) =>
+  api.post('/ingest/url', { url, folder_path: folderPath }).then(unwrap);
+
+export const installSample = () =>
+  api.post('/sample/install').then(unwrap);
+
+export const getSampleStatus = () =>
+  api.get('/sample/status').then(unwrap);
+
+// ── Lecture detail ──
+export const getTranscript = (filePath) =>
+  api.get(`/media/transcript?file_path=${encodeURIComponent(filePath)}`).then(unwrap);
+
+export const getLinks = (filePath) =>
+  api.get(`/media/links?file_path=${encodeURIComponent(filePath)}`).then(unwrap);
+
+export const captionsUrl = (filePath, format = 'srt') =>
+  `${API_BASE}/media/captions?file_path=${encodeURIComponent(filePath)}&format=${format}`;
+
+export const searchTimeline = (payload) =>
+  api.post('/search/timeline', payload).then(unwrap);
+
+export const searchImage = (file) => {
+  const form = new FormData();
+  form.append('image', file);
+  return api.post('/search/image', form, { headers: { 'Content-Type': 'multipart/form-data' } }).then(unwrap);
+};
+
+export const uploadRecording = (blob, folderPath, name) => {
+  const form = new FormData();
+  form.append('audio', blob, name);
+  form.append('folder_path', folderPath);
+  return api.post('/ingest/recording', form, { headers: { 'Content-Type': 'multipart/form-data' } }).then(unwrap);
+};
 
 
 export default api;

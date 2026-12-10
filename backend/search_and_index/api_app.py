@@ -9,6 +9,7 @@ from backend.search_and_index.api_routes_jobs import router as jobs_router
 from backend.search_and_index.api_routes_search import router as search_router
 from backend.search_and_index.api_routes_ingest import router as ingest_router
 from backend.search_and_index.api_routes_media import router as media_router
+from backend.search_and_index.api_routes_study import router as study_router
 import os
 
 import sys
@@ -73,6 +74,12 @@ async def lifespan(app: FastAPI):
         _watcher_observer.start()
         initial_scan(watch_folder)
         print(f"[TOBU] File watcher active on: {watch_folder}")
+
+        # Course folders added from the Library: watch them, and pick up
+        # anything added while TOBU was closed (unchanged files are skipped by hash).
+        from backend.search_and_index.sql_database import get_course_folders
+        for folder in get_course_folders():
+            watch_course_folder(folder, scan=True)
     except Exception as e:
         print(f"[TOBU] Warning: Could not start file watcher: {e}")
         _watcher_observer = None
@@ -89,6 +96,19 @@ async def lifespan(app: FastAPI):
         print("[TOBU] Runtime worker stopped")
 
 
+def watch_course_folder(folder, scan=False):
+    """Watch a course folder for new lectures. Safe to call more than once."""
+    from backend.search_and_index.watch import FileHandler, initial_scan
+    if not os.path.isdir(folder):
+        return
+    if _watcher_observer is not None:
+        watched = {os.path.abspath(w.path) for w in getattr(_watcher_observer, "watches", None) or getattr(_watcher_observer, "_watches", [])}
+        if os.path.abspath(folder) not in watched:
+            _watcher_observer.schedule(FileHandler(), folder, recursive=True)
+    if scan:
+        threading.Thread(target=initial_scan, args=(folder,), daemon=True).start()
+
+
 app = FastAPI(title="TOBU Indexing API", version="1.0.0", lifespan=lifespan)
 
 app.add_middleware(
@@ -98,6 +118,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Before the media router: its /media/{media_id} would swallow /media/transcript
+app.include_router(study_router)
 app.include_router(system_router)
 app.include_router(jobs_router)
 app.include_router(search_router)

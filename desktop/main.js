@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, shell } = require('electron');
 const path = require('path');
 const { spawn } = require('child_process');
 const http = require('http');
@@ -117,6 +117,28 @@ function createWindow() {
     mainWindow = null;
   });
 }
+
+// Native pickers: they open in front of the window on every platform,
+// unlike the backend's tkinter dialog.
+const MEDIA_FILTER = {
+  name: 'Lectures, slides and notes',
+  extensions: ['mp4', 'mkv', 'mov', 'webm', 'avi', 'm4v', 'mp3', 'm4a', 'wav', 'ogg', 'opus', 'flac', 'aac', 'pdf', 'md', 'txt'],
+};
+
+ipcMain.handle('dialog:pick-folder', async () => {
+  const result = await dialog.showOpenDialog(mainWindow, { title: 'Choose a course folder', properties: ['openDirectory'] });
+  return result.canceled ? '' : result.filePaths[0];
+});
+
+ipcMain.handle('dialog:pick-files', async () => {
+  const result = await dialog.showOpenDialog(mainWindow, { title: 'Add files', properties: ['openFile', 'multiSelections'], filters: [MEDIA_FILTER] });
+  return result.canceled ? [] : result.filePaths;
+});
+
+ipcMain.handle('shell:open-external', async (_event, url) => {
+  // Only web links (a lecture's original page); never local paths or other schemes.
+  if (typeof url === 'string' && /^https?:\/\//i.test(url)) await shell.openExternal(url);
+});
 
 app.whenReady().then(async () => {
   try {

@@ -1,5 +1,6 @@
 from fastapi import APIRouter, HTTPException
 import asyncio
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from backend.search_and_index.api_models import EnvelopeSuccess, EnvelopeError, ErrorBody
 from backend.search_and_index import api_service
@@ -42,6 +43,12 @@ async def get_health():
             detail={"ok": False, "error": {"code": "db_error", "message": "Database unreachable"}}
         )
     return {"ok": True, "data": status}
+
+@router.get("/library", response_model=EnvelopeSuccess)
+async def get_library():
+    """Indexed and in-progress files, grouped by folder (one folder ~ one course)."""
+    return {"ok": True, "data": {"folders": api_service.get_library()}}
+
 
 @router.get("/system/status", response_model=EnvelopeSuccess)
 async def get_system_status():
@@ -138,12 +145,13 @@ async def delete_workspace_folder(payload: dict):
     # Do cleanup in backend.
     from backend.search_and_index import sql_database
     deleted_stats = sql_database.remove_workspace_folder(normalized)
+    sql_database.remove_course_folder(normalized)
     
     # If the backend is watching this folder, unwatch it.
     from backend.search_and_index.api_app import get_observer
     observer = get_observer()
     if observer:
-        for watch in getattr(observer, 'watches', []):
+        for watch in list(getattr(observer, 'watches', None) or getattr(observer, '_watches', [])):
             if os.path.abspath(watch.path) == normalized:
                 observer.unschedule(watch)
                 break
@@ -198,18 +206,33 @@ async def set_onboarding_completed(payload: dict):
 
 @router.get("/system/models/status", response_model=EnvelopeSuccess)
 async def get_models_status():
-    import os
+    """Every model this machine needs (the speech model depends on its GPU), with bytes downloaded."""
     from backend.search_and_index import model_downloader
-    status = {
-        "semantic": os.path.exists(model_downloader.MODEL_SEMANTIC_PATH),
-        "visual": os.path.exists(model_downloader.MODEL_VISUAL_PATH),
-        "summarizer": os.path.exists(model_downloader.MODEL_SUMMARIZER_PATH),
-    }
-    return {"ok": True, "data": status}
+    return {"ok": True, "data": model_downloader.status()}
+
 
 @router.post("/system/models/download", response_model=EnvelopeSuccess)
 async def download_models():
     from backend.search_and_index import model_downloader
-    # We run this in the background thread to avoid blocking the API
-    executor.submit(model_downloader.ensure_all_models)
-    return {"ok": True, "data": {"message": "Download started in background"}}
+    threading.Thread(target=model_downloader.ensure_all_models, daemon=True, name="tobu-models").start()
+    return {"ok": True, "data": {"message": "Download started"}}
+
+
+@router.get("/system/settings", response_model=EnvelopeSuccess)
+async def get_settings():
+    from backend.search_and_index import model_downloader
+    return {"ok": True, "data": {
+        "transcription_quality": api_service.get_app_setting("transcription_quality", "auto"),
+        "gpu": model_downloader.has_gpu(),
+        "speech_model": model_downloader.whisper_key(),
+    }}
+
+
+@router.post("/system/settings", response_model=EnvelopeSuccess)
+async def set_settings(payload: dict):
+    quality = payload.get("transcription_quality")
+    if quality is not None:
+        if quality not in ("auto", "fast", "best"):
+            raise HTTPException(status_code=400, detail="transcription_quality must be auto, fast or best")
+        api_service.set_app_setting("transcription_quality", quality)
+    return await get_settings()

@@ -6,9 +6,9 @@ import pandas as pd
 import os
 
 if __package__:
-    from backend.search_and_index.model_downloader import MODEL_SEMANTIC_PATH
+    from backend.search_and_index.model_downloader import MODEL_SEMANTIC_PATH, load_on_gpu_or_cpu, run_on_gpu_or_cpu
 else:
-    from model_downloader import MODEL_SEMANTIC_PATH
+    from model_downloader import MODEL_SEMANTIC_PATH, load_on_gpu_or_cpu, run_on_gpu_or_cpu
 
 MODULE_DIR = os.path.dirname(os.path.abspath(__file__))
 import sys
@@ -28,10 +28,8 @@ def get_model():
     if _MODEL is None:
         if not os.path.exists(MODEL_SEMANTIC_PATH):
             raise RuntimeError(f"Semantic model not found at {MODEL_SEMANTIC_PATH}. Please run onboarding.")
-        _MODEL = SentenceTransformer(
-            MODEL_SEMANTIC_PATH,
-            model_kwargs={"local_files_only": True}
-        )
+        _MODEL = load_on_gpu_or_cpu(
+            lambda device: SentenceTransformer(MODEL_SEMANTIC_PATH, device=device, model_kwargs={"local_files_only": True}))
     return _MODEL
 
 
@@ -41,7 +39,7 @@ def _delete_rows_by_media_id(table, media_id):
 
 #converts text to embedding
 def embed(sentences):
-    embeddings = get_model().encode(sentences)
+    embeddings = run_on_gpu_or_cpu(get_model(), lambda m: m.encode(sentences, normalize_embeddings=True, batch_size=64))
     return embeddings.tolist()
     
 
@@ -128,7 +126,9 @@ def semantic_search(query, limit, db_path=VECTOR_DB_PATH):
             "start": r["start"],
             "end": r.get("end", r["start"]), 
             "text": r["text"],
-            "score": r["_distance"] 
+            "score": r["_distance"],
+            # Unit vectors: squared L2 distance d = 2 - 2 cos
+            "similarity": 1.0 - float(r["_distance"]) / 2.0,
         })
         
     return formatted_results

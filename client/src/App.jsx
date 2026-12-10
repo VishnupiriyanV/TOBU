@@ -1,28 +1,22 @@
+import { Component, useEffect, useState } from 'react';
 import { HashRouter, Routes, Route } from 'react-router-dom';
 import Layout from './components/Layout';
 import SearchPage from './pages/SearchPage';
-import JobsPage from './pages/JobsPage';
-import IngestPage from './pages/IngestPage';
-import SystemPage from './pages/SystemPage';
+import LibraryPage from './pages/LibraryPage';
 import Onboarding from './components/Onboarding';
-import React, { useState, useEffect } from 'react';
-import './App.css';
+import { API_BASE } from './api';
 
-class ErrorBoundary extends React.Component {
-  constructor(props) {
-    super(props);
-    this.state = { hasError: false, error: null };
-  }
-  static getDerivedStateFromError(error) {
-    return { hasError: true, error };
-  }
+class ErrorBoundary extends Component {
+  state = { error: null };
+  static getDerivedStateFromError(error) { return { error }; }
   render() {
-    if (this.state.hasError) {
+    if (this.state.error) {
       return (
-        <div style={{ padding: '2rem', color: 'white' }}>
+        <div className="empty" style={{ height: '100%' }}>
+          
           <h2>Something went wrong</h2>
-          <p>{this.state.error?.message}</p>
-          <button onClick={() => this.setState({ hasError: false })}>Try Again</button>
+          <p>{this.state.error.message}</p>
+          <button type="button" className="btn" onClick={() => this.setState({ error: null })}>Try again</button>
         </div>
       );
     }
@@ -30,46 +24,29 @@ class ErrorBoundary extends React.Component {
   }
 }
 
-
-function App() {
-  const [showOnboarding, setShowOnboarding] = useState(false);
-  const [loading, setLoading] = useState(true);
+export default function App() {
+  const [onboarding, setOnboarding] = useState(null); // null = still checking
 
   useEffect(() => {
-    checkOnboarding();
+    fetch(`${API_BASE}/system/onboarding-status`)
+      .then((r) => r.json())
+      .then((d) => setOnboarding(d.ok ? !d.data.completed : false))
+      .catch(() => setOnboarding(false)); // backend down: the app shows that itself
   }, []);
 
-  const checkOnboarding = async () => {
-    try {
-      const res = await fetch('http://127.0.0.1:8000/api/v1/system/onboarding-status');
-      const data = await res.json();
-      if (data.ok) {
-        setShowOnboarding(!data.data.completed);
-      }
-    } catch (err) {
-      console.error('Failed to check onboarding status', err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  if (loading) return <div className="app-loader">Loading TOBU...</div>;
+  if (onboarding === null) return null;
 
   return (
     <HashRouter>
-      {showOnboarding && <Onboarding onComplete={() => setShowOnboarding(false)} />}
+      {onboarding && <Onboarding onComplete={() => setOnboarding(false)} />}
       <ErrorBoundary>
         <Routes>
           <Route element={<Layout />}>
             <Route path="/" element={<SearchPage />} />
-            <Route path="/jobs" element={<JobsPage />} />
-            <Route path="/ingest" element={<IngestPage />} />
-            <Route path="/system" element={<SystemPage />} />
+            <Route path="/library" element={<LibraryPage />} />
           </Route>
         </Routes>
       </ErrorBoundary>
     </HashRouter>
   );
 }
-
-export default App;

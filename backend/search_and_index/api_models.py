@@ -32,6 +32,8 @@ class HybridSearchRequest(BaseModel):
     date_from: Optional[str] = None
     date_to: Optional[str] = None
     min_score: float = Field(default=0.0, ge=0.0)
+    # Which signals to fuse: semantic, keyword, screen, frame. Default: all. Used by scripts/evaluate.py.
+    signals: Optional[List[str]] = None
 
 class HybridResultItem(BaseModel):
     file_name: Optional[str] = None
