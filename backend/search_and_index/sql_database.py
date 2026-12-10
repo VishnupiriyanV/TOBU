@@ -548,6 +548,8 @@ def update_job_status(job_id, status, stage=None, progress=None, error_message=N
     if error_message is not None:
         fields.append("error_message = ?")
         params.append(error_message)
+    elif status == "done":  # an earlier attempt's error no longer applies
+        fields.append("error_message = NULL")
 
     params.append(job_id)
 
