@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
-import { searchHybrid } from '../api';
-import { TYPE_META, typeOf, baseName, folderName, formatTimestamp } from '../lib/format';
+import { API_BASE, searchHybrid, searchImage, searchTimeline } from '../api';
+import { TYPE_META, typeOf, baseName, folderName, formatTimestamp, isTimed } from '../lib/format';
 import Preview from '../components/Preview';
+import Timeline from '../components/Timeline';
 import './SearchPage.css';
 
 const TYPE_FILTERS = [
   { value: null, label: 'Everything' },
-  { value: 'video', label: 'Lectures' },
-  { value: 'pdf', label: 'Slides' },
-  { value: 'note', label: 'Notes' },
+  { value: 'video', label: 'Lectures', types: ['video', 'audio'] },
+  { value: 'pdf', label: 'Slides', types: ['pdf'] },
+  { value: 'note', label: 'Notes', types: ['note'] },
 ];
+const typesFor = (v) => TYPE_FILTERS.find((f) => f.value === v)?.types || null;
 
 // RRF scores below this only appeared low in one ranking: shown on request.
 const STRONG_MATCH = 0.01;
@@ -33,7 +35,7 @@ function Highlight({ text, query }) {
 // The locator: where in the file the hit is. Figures in mono, words in the body face.
 function Locator({ item }) {
   const t = typeOf(item);
-  if (t === 'video' && item.start != null) return <span className="num">{formatTimestamp(Number(item.start))}</span>;
+  if (isTimed(t) && item.start != null) return <span className="num">{formatTimestamp(Number(item.start))}</span>;
   if (t === 'pdf' && item.start != null) return <span>p. <span className="num">{item.start}</span></span>;
   return <span className="locator-word">{TYPE_META[t].label.toLowerCase()}</span>;
 }
@@ -50,14 +52,28 @@ export default function SearchPage() {
   const [error, setError] = useState(null);
   const [selected, setSelected] = useState(null);
   const [showWeak, setShowWeak] = useState(false);
+  const [view, setView] = useState(params.get('view') === 'timeline' ? 'timeline' : 'moments');
+  const [timeline, setTimeline] = useState(null);
+  const [imageQuery, setImageQuery] = useState(null);
+  const [opened, setOpened] = useState(null);
   const inputRef = useRef(null);
+  const fileRef = useRef(null);
+  const searchId = useRef(0);
 
-  // Searches are linkable: #/?q=entropy&type=pdf runs on load
+  // Searches are linkable: #/?q=entropy&type=pdf runs on load, and Back/Forward or a
+  // link to another search shows that search (filters included), not the last one.
   useEffect(() => {
-    const q = params.get('q');
-    if (q) { setQuery(q); runSearch(q); }
+    const q = params.get('q') || '';
+    const t = params.get('type') || null;
+    const c = params.get('course') || '';
+    const v = params.get('view') === 'timeline' ? 'timeline' : 'moments';
+    if (q === lastQuery && t === type && c === course && v === view) return;
+    setType(t);
+    setCourse(c);
+    setView(v);
+    if (q) { setQuery(q); runSearch(q, t, c, v); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [params]);
 
   // "/" focuses search from anywhere
   useEffect(() => {
@@ -71,26 +87,34 @@ export default function SearchPage() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const runSearch = async (q = query, t = type, c = course) => {
+  const runSearch = async (q = query, t = type, c = course, v = view) => {
     if (!q.trim()) return;
+    const id = ++searchId.current;  // a slower earlier search must not overwrite this one
     setLoading(true);
     setError(null);
     setSelected(null);
+    setOpened(null);
     setShowWeak(false);
+    setImageQuery(null);
     try {
-      const data = await searchHybrid({
-        query: q.trim(),
-        limit: 30,
-        source_types: t ? [t] : null,
-        folders: c ? [c] : null,
-      });
-      setResults(data.items || []);
+      const payload = { query: q.trim(), limit: 30, source_types: typesFor(t), folders: c ? [c] : null };
+      const data = await (v === 'timeline' ? searchTimeline(payload) : searchHybrid(payload));
+      if (id !== searchId.current) return;
+      if (v === 'timeline') {
+        setTimeline(data.files || []);
+        setResults(null);
+      } else {
+        setResults(data.items || []);
+        setTimeline(null);
+      }
       setLastQuery(q.trim());
       const next = { q: q.trim() };
       if (t) next.type = t;
       if (c) next.course = c;
+      if (v === 'timeline') next.view = 'timeline';
       setParams(next, { replace: true });
     } catch (err) {
+      if (id !== searchId.current) return;
       setResults(null);
       setError(
         err.response
@@ -98,21 +122,53 @@ export default function SearchPage() {
           : 'TOBU’s engine is not running. Start the backend, then search again.'
       );
     } finally {
-      setLoading(false);
+      if (id === searchId.current) setLoading(false);
     }
   };
 
   const pickType = (t) => { setType(t); if (lastQuery) runSearch(lastQuery, t, course); };
   const pickCourse = (c) => { setCourse(c); if (lastQuery) runSearch(lastQuery, type, c); };
+  const pickView = (v) => { setView(v); if (lastQuery) runSearch(lastQuery, type, course, v); };
   const tryExample = (q) => { setQuery(q); runSearch(q); };
+
+  // Search with a picture: a screenshot, a textbook figure, a photo of the board
+  const runImage = async (file) => {
+    if (!file || !file.type.startsWith('image/')) return;
+    const id = ++searchId.current;
+    setLoading(true);
+    setError(null);
+    setSelected(null);
+    setOpened(null);
+    setShowWeak(false);
+    setTimeline(null);
+    try {
+      const data = await searchImage(file);
+      if (id !== searchId.current) return;
+      setResults(data.items || []);
+      setImageQuery(file.name || 'your picture');
+      setLastQuery('');
+    } catch (err) {
+      if (id !== searchId.current) return;
+      setResults(null);
+      setError(err.response?.data?.error?.message || 'TOBU’s engine is not running. Start the backend, then search again.');
+    } finally {
+      if (id === searchId.current) setLoading(false);
+    }
+  };
+
+  const onPaste = (e) => {
+    const file = [...(e.clipboardData?.files || [])].find((f) => f.type.startsWith('image/'));
+    if (file) { e.preventDefault(); runImage(file); }
+  };
 
   const { strong, weak } = useMemo(() => {
     const all = results || [];
+    if (imageQuery) return { strong: all, weak: [] };
     return {
       strong: all.filter((r) => r.score >= STRONG_MATCH),
       weak: all.filter((r) => r.score < STRONG_MATCH),
     };
-  }, [results]);
+  }, [results, imageQuery]);
   const shown = showWeak || strong.length === 0 ? [...strong, ...weak] : strong;
   const libraryEmpty = folders && stats.total === 0;
   const count = strong.length || (results?.length ?? 0);
@@ -124,18 +180,24 @@ export default function SearchPage() {
       e.preventDefault();
       const dir = e.key === 'ArrowDown' ? 1 : -1;
       const next = Math.max(0, Math.min(shown.length - 1, (selected ?? -1) + dir));
-      setSelected(next);
+      select(next);
       // Keep keyboard focus on the highlighted row
       e.currentTarget.querySelectorAll('.hit')[next]?.focus();
     }
   };
 
-  const current = selected != null ? shown[selected] : null;
+  const current = opened || (selected != null ? shown[selected] : null);
+  const select = (i) => { setOpened(null); setSelected(i); };
 
   return (
     <div className="search">
       <section className="search-index" onKeyDown={onListKey} aria-label="Search">
-        <form className="search-form" onSubmit={(e) => { e.preventDefault(); runSearch(); }}>
+        <form
+          className="search-form"
+          onSubmit={(e) => { e.preventDefault(); runSearch(); }}
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => { const f = e.dataTransfer.files?.[0]; if (f?.type.startsWith('image/')) { e.preventDefault(); runImage(f); } }}
+        >
           <label htmlFor="search-q" className="visually-hidden">Search your library</label>
           <input
             id="search-q"
@@ -146,8 +208,21 @@ export default function SearchPage() {
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+            onPaste={onPaste}
             placeholder="Ask your lectures, slides and notes"
           />
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            className="visually-hidden"
+            tabIndex={-1}
+            aria-hidden="true"
+            onChange={(e) => { runImage(e.target.files?.[0]); e.target.value = ''; }}
+          />
+          <button type="button" className="icon-btn search-image" onClick={() => fileRef.current?.click()} aria-label="Search with a picture" title="Search with a picture (or paste one)">
+            <span className="material-symbols-outlined" aria-hidden="true">image_search</span>
+          </button>
           <button type="submit" className="btn btn--primary" disabled={loading || !query.trim()} aria-busy={loading}>
             {loading ? <span className="material-symbols-outlined spin" aria-hidden="true">progress_activity</span> : null}
             Search
@@ -167,6 +242,10 @@ export default function SearchPage() {
                 {f.label}
               </button>
             ))}
+          </div>
+          <div className="search-views" role="group" aria-label="Show results as">
+            <button type="button" className="search-type" aria-pressed={view === 'moments'} onClick={() => pickView('moments')}>Moments</button>
+            <button type="button" className="search-type" aria-pressed={view === 'timeline'} onClick={() => pickView('timeline')}>Across the course</button>
           </div>
           {folders?.length > 1 && (
             <select
@@ -203,7 +282,7 @@ export default function SearchPage() {
             </ul>
           )}
 
-          {!results && !error && !loading && (libraryEmpty ? (
+          {!results && !timeline && !error && !loading && (libraryEmpty ? (
             <div className="empty">
               <h2>Add your first course</h2>
               <p>Point TOBU at a folder of lecture recordings, slides and notes. It transcribes and indexes them on this computer, so you can search what was said.</p>
@@ -221,7 +300,23 @@ export default function SearchPage() {
             </div>
           ))}
 
-          {results && results.length === 0 && (
+          {timeline && (
+            <Timeline
+              files={timeline}
+              query={lastQuery}
+              onOpen={(hit) => setOpened(hit)}
+              openKey={opened ? `${opened.file_path}-${opened.start}` : null}
+            />
+          )}
+
+          {results && results.length === 0 && imageQuery && (
+            <div className="empty">
+              <h2>Nothing in your lectures looks like that picture</h2>
+              <p>Picture search matches frames from lecture videos and slide pages. Try a screenshot of a slide.</p>
+            </div>
+          )}
+
+          {results && results.length === 0 && !imageQuery && (
             <div className="empty">
               <h2>Nothing found for “{lastQuery}”</h2>
               <p>Try other words, or clear the filters.{stats.pending.length ? ' Some files are still being indexed.' : ''}</p>
@@ -232,7 +327,10 @@ export default function SearchPage() {
             <>
               <div className="hits-head">
                 <span>Where</span>
-                <span><span className="num">{count}</span> result{count === 1 ? '' : 's'} for “{lastQuery}”</span>
+                <span>
+                  <span className="num">{count}</span> result{count === 1 ? '' : 's'}
+                  {imageQuery ? ` like ${imageQuery}` : ` for “${lastQuery}”`}
+                </span>
               </div>
               <ul className="hits" role="listbox" aria-label="Results">
                 {shown.map((item, i) => {
@@ -243,18 +341,21 @@ export default function SearchPage() {
                       <button
                         type="button"
                         role="option"
-                        aria-selected={selected === i}
-                        className={`hit ${item.score < STRONG_MATCH ? 'hit--weak' : ''}`}
-                        onClick={() => setSelected(i)}
+                        aria-selected={!opened && selected === i}
+                        className={`hit ${!imageQuery && item.score < STRONG_MATCH ? 'hit--weak' : ''}`}
+                        onClick={() => select(i)}
                       >
                         <span className="hit-where"><Locator item={item} /></span>
                         <span className="hit-text">
                           <span className="hit-title">{item.file_name || baseName(item.file_path)}</span>
-                          {item.text && (
-                            <span className="hit-snippet"><Highlight text={item.text} query={lastQuery} /></span>
+                          {(item.passage || item.text) && (
+                            <span className="hit-snippet"><Highlight text={item.passage || item.text} query={lastQuery} /></span>
+                          )}
+                          {!item.text && item.thumbnail && (
+                            <img className="hit-frame" src={`${API_BASE}/media/thumbnail?path=${encodeURIComponent(item.thumbnail)}`} alt="" loading="lazy" />
                           )}
                           <span className="hit-meta">
-                            <span>{TYPE_META[t].label}</span>
+                            <span>{item.match_kind === 'shown' ? 'On screen' : item.also_shown ? `${TYPE_META[t].label}, also on screen` : TYPE_META[t].label}</span>
                             {course && <span>{course}</span>}
                           </span>
                         </span>
@@ -278,11 +379,12 @@ export default function SearchPage() {
           <Preview
             key={`${current.file_path}-${current.start}`}
             item={current}
-            onClose={() => setSelected(null)}
+            onClose={() => { setOpened(null); setSelected(null); }}
+            onOpen={(next) => setOpened(next)}
           />
         ) : (
           <div className="sheet-idle">
-            <p>Pick a result. Lectures play from the matched moment; slides open on the matched page.</p>
+            <p>Pick a result. Lectures play from the matched moment; slides open on the matched page. You can also paste a screenshot into the search box.</p>
           </div>
         )}
       </aside>

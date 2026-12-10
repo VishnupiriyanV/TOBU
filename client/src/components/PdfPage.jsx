@@ -6,13 +6,15 @@ import 'react-pdf/dist/Page/AnnotationLayer.css';
 // Resolved by Vite at build time, so it works from file:// in the packaged app too.
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString();
 
-export default function PdfPage({ url, page = 1 }) {
+export default function PdfPage({ url, page = 1, onPageChange }) {
   const [numPages, setNumPages] = useState(null);
   const [current, setCurrent] = useState(Math.max(1, Math.floor(page)));
   const [width, setWidth] = useState(null);
   const [ratio, setRatio] = useState(612 / 792); // width / height, until the page reports its own
   const [maxHeight, setMaxHeight] = useState(() => Math.round(window.innerHeight * 0.55));
   const boxRef = useRef(null);
+
+  useEffect(() => { onPageChange?.(current); }, [current, onPageChange]);
 
   useEffect(() => {
     const ro = new ResizeObserver(([e]) => setWidth(Math.floor(e.contentRect.width)));

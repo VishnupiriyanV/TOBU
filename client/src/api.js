@@ -107,5 +107,66 @@ export const browseFile = () =>
 export const browseFolder = () =>
   api.get('/system/browse-folder').then(unwrap);
 
+// Native pickers when running in the desktop app, else the backend's dialog.
+export async function pickFolder() {
+  if (window.electron?.pickFolder) return (await window.electron.pickFolder()) || '';
+  return (await browseFolder()).path || '';
+}
+
+export async function pickFiles() {
+  if (window.electron?.pickFiles) return (await window.electron.pickFiles()) || [];
+  const { path } = await browseFile();
+  return path ? [path] : [];
+}
+
+// ── Models and settings ──
+export const getModelStatus = () =>
+  api.get('/system/models/status').then(unwrap);
+
+export const downloadModels = () =>
+  api.post('/system/models/download').then(unwrap);
+
+export const getSettings = () =>
+  api.get('/system/settings').then(unwrap);
+
+export const saveSettings = (settings) =>
+  api.post('/system/settings', settings).then(unwrap);
+
+// ── Lectures from links, sample course ──
+export const ingestUrl = (url, folderPath) =>
+  api.post('/ingest/url', { url, folder_path: folderPath }).then(unwrap);
+
+export const installSample = () =>
+  api.post('/sample/install').then(unwrap);
+
+export const getSampleStatus = () =>
+  api.get('/sample/status').then(unwrap);
+
+// ── Lecture detail ──
+export const getTranscript = (filePath) =>
+  api.get(`/media/transcript?file_path=${encodeURIComponent(filePath)}`).then(unwrap);
+
+export const getLinks = (filePath) =>
+  api.get(`/media/links?file_path=${encodeURIComponent(filePath)}`).then(unwrap);
+
+export const captionsUrl = (filePath, format = 'srt') =>
+  `${API_BASE}/media/captions?file_path=${encodeURIComponent(filePath)}&format=${format}`;
+
+export const searchTimeline = (payload) =>
+  api.post('/search/timeline', payload).then(unwrap);
+
+export const searchImage = (file) => {
+  const form = new FormData();
+  form.append('image', file);
+  return api.post('/search/image', form, { headers: { 'Content-Type': 'multipart/form-data' } }).then(unwrap);
+};
+
+export const uploadRecording = (blob, folderPath, name) => {
+  const form = new FormData();
+  form.append('audio', blob, name);
+  form.append('folder_path', folderPath);
+  return api.post('/ingest/recording', form, { headers: { 'Content-Type': 'multipart/form-data' } }).then(unwrap);
+};
+
 
 export default api;

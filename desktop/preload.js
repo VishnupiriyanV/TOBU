@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 // Define a strict whitelist of allowed IPC channels for security
 const validChannels = [
@@ -13,6 +13,12 @@ const validChannels = [
 contextBridge.exposeInMainWorld('electron', {
   isElectron: true,
   platform: process.platform,
+
+  pickFolder: () => ipcRenderer.invoke('dialog:pick-folder'),
+  pickFiles: () => ipcRenderer.invoke('dialog:pick-files'),
+  openExternal: (url) => ipcRenderer.invoke('shell:open-external', url),
+  // Where a dragged-in file or folder lives on disk (File.path is gone in newer Electron).
+  pathForFile: (file) => (webUtils?.getPathForFile ? webUtils.getPathForFile(file) : file.path || ''),
 
   sendMessage: (channel, data) => {
     if (validChannels.includes(channel)) {

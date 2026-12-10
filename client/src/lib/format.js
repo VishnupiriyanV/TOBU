@@ -2,9 +2,15 @@
 
 export const TYPE_META = {
   video: { icon: 'smart_display', label: 'Lecture', className: 'type-video' },
+  audio: { icon: 'graphic_eq', label: 'Recording', className: 'type-audio' },
   pdf:   { icon: 'picture_as_pdf',    label: 'Slides',  className: 'type-pdf' },
   note:  { icon: 'sticky_note_2', label: 'Notes',   className: 'type-note' },
 };
+
+const AUDIO_RE = /\.(mp3|m4a|wav|ogg|opus|flac|aac)$/i;
+
+// Recordings with a timeline: lectures (video) and audio recordings.
+export const isTimed = (t) => t === 'video' || t === 'audio';
 
 export function typeOf(item) {
   const t = (item?.source_type || '').toLowerCase();
@@ -12,6 +18,7 @@ export function typeOf(item) {
   const name = item?.file_name || item?.file_path || '';
   if (/\.pdf$/i.test(name)) return 'pdf';
   if (/\.(md|txt)$/i.test(name)) return 'note';
+  if (AUDIO_RE.test(name)) return 'audio';
   return 'video';
 }
 
@@ -43,7 +50,7 @@ export function formatDuration(seconds) {
 export function locationLabel(item) {
   const t = typeOf(item);
   if (item?.start == null) return '';
-  if (t === 'video') return formatTimestamp(Number(item.start));
+  if (isTimed(t)) return formatTimestamp(Number(item.start));
   if (t === 'pdf') return `Page ${item.start}`;
   return '';
 }
@@ -64,11 +71,29 @@ const STAGES = {
   save_sql: 'Saving',
   save_semantic_vectors: 'Building search index',
   save_summary_vector: 'Building search index',
-  index_visual_frames: 'Indexing video frames',
+  index_visual_frames: 'Reading the screen',
+  linking_slides: 'Linking slides',
+  starting: 'Starting',
+  retrying: 'Retrying',
   process_pdf: 'Reading slides',
   process_text: 'Reading notes',
 };
 
 export function stageLabel(stage) {
   return STAGES[stage] || 'Waiting';
+}
+
+// "about 25 min left", "about 40 s left", or '' when unknown.
+export function timeLeft(seconds) {
+  if (seconds == null || !isFinite(seconds)) return '';
+  if (seconds < 60) return 'under a minute left';
+  const m = Math.round(seconds / 60);
+  if (m < 60) return `about ${m} min left`;
+  return `about ${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min left`;
+}
+
+export function formatBytes(bytes) {
+  if (!bytes) return '0 MB';
+  const mb = bytes / 1024 / 1024;
+  return mb >= 1000 ? `${(mb / 1024).toFixed(1)} GB` : `${Math.round(mb)} MB`;
 }

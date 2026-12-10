@@ -1,43 +1,45 @@
 import { useEffect, useState } from 'react';
-import { API_BASE, browseFolder, ingestFolder, setOnboardingCompleted } from '../api';
+import {
+  downloadModels, getModelStatus, getSampleStatus, ingestFolder, installSample, pickFolder, setOnboardingCompleted,
+} from '../api';
+import { formatBytes } from '../lib/format';
+import useDropFolder from '../lib/useDropFolder';
 import './Onboarding.css';
 
-const MODELS = [
-  { key: 'semantic', label: 'Search model', note: 'understands your questions' },
-  { key: 'visual', label: 'Vision model', note: 'understands video frames' },
-  { key: 'summarizer', label: 'Summary model', note: 'summarises each file' },
-];
+const NOTES = {
+  semantic: 'understands your questions',
+  visual: 'understands what is on screen',
+  summarizer: 'summarises each file',
+  whisper_best: 'turns speech into text, tuned for your graphics card',
+  whisper_fast: 'turns speech into text, sized for a laptop',
+};
 
 export default function Onboarding({ onComplete }) {
   const [step, setStep] = useState(1);
-  const [models, setModels] = useState({});
-  const [downloading, setDownloading] = useState(false);
+  const [status, setStatus] = useState(null);
   const [folder, setFolder] = useState('');
+  const [sample, setSample] = useState(null);
   const [error, setError] = useState(null);
+  const dropProps = useDropFolder(setFolder);
 
   useEffect(() => {
     let alive = true;
-    const poll = () =>
-      fetch(`${API_BASE}/system/models/status`)
-        .then((r) => r.json())
-        .then((d) => { if (alive && d.ok) setModels(d.data); })
-        .catch(() => {});
+    const poll = () => getModelStatus().then((d) => alive && setStatus(d)).catch(() => {});
     const first = setTimeout(poll, 0);
-    const id = setInterval(poll, 3000);
+    const id = setInterval(poll, 1500);
     return () => { alive = false; clearTimeout(first); clearInterval(id); };
   }, []);
 
-  const allReady = MODELS.every((m) => models[m.key]);
+  useEffect(() => {
+    if (sample?.state !== 'downloading') return undefined;
+    const id = setInterval(() => getSampleStatus().then(setSample).catch(() => {}), 1500);
+    return () => clearInterval(id);
+  }, [sample?.state]);
 
-  const download = async () => {
-    setDownloading(true);
-    await fetch(`${API_BASE}/system/models/download`, { method: 'POST' }).catch(() => setDownloading(false));
-  };
-
-  const pickFolder = async () => {
-    const { path } = await browseFolder().catch(() => ({}));
-    if (path) setFolder(path);
-  };
+  const models = Object.entries(status?.models || {});
+  const total = models.reduce((n, [, m]) => n + m.total, 0);
+  const done = models.reduce((n, [, m]) => n + m.bytes, 0);
+  const downloading = Boolean(status?.downloading);
 
   const finish = async () => {
     setError(null);
@@ -50,6 +52,21 @@ export default function Onboarding({ onComplete }) {
     }
   };
 
+  const trySample = async () => {
+    setError(null);
+    try {
+      setSample(await installSample());
+    } catch (err) {
+      setError(err.response?.data?.error?.message || err.message);
+    }
+  };
+
+  useEffect(() => {
+    if (sample?.state === 'ready') {
+      setOnboardingCompleted().then(onComplete).catch(() => {});
+    }
+  }, [sample?.state, onComplete]);
+
   return (
     <div className="onb-overlay">
       <div className="onb-card">
@@ -61,7 +78,7 @@ export default function Onboarding({ onComplete }) {
             <p>TOBU turns your lecture recordings, slides and notes into one searchable library. Ask a question and jump straight to the moment in the video or the page in the slides.</p>
             <ul className="onb-points">
               <li>Transcribes lectures and links every sentence to its timestamp</li>
-              <li>Searches by meaning, so you don’t need the exact words</li>
+              <li>Reads what was on screen and links each slide to when it was shown</li>
               <li>Runs on this computer. Nothing is uploaded.</li>
             </ul>
             <button type="button" className="btn btn--primary onb-next" onClick={() => setStep(2)}>Get started</button>
@@ -71,23 +88,40 @@ export default function Onboarding({ onComplete }) {
         {step === 2 && (
           <>
             <h1>Download the AI models</h1>
-            <p>One-time download of about 1.5 GB. After that TOBU works fully offline.</p>
+            <p>
+              One-time download of <span className="num">{formatBytes(total)}</span>, chosen for this computer.
+              After that TOBU works fully offline.
+            </p>
             <ul className="onb-models">
-              {MODELS.map((m) => (
-                <li key={m.key}>
-                  <span className={`material-symbols-outlined ${models[m.key] ? 'ok' : ''}`} aria-hidden="true">
-                    {models[m.key] ? 'check_circle' : downloading ? 'downloading' : 'radio_button_unchecked'}
+              {models.map(([key, m]) => (
+                <li key={key}>
+                  <span className={`material-symbols-outlined ${m.ready ? 'ok' : ''}`} aria-hidden="true">
+                    {m.ready ? 'check_circle' : status?.current === key ? 'downloading' : 'radio_button_unchecked'}
                   </span>
-                  <span className="onb-model">{m.label}<small>{m.note}</small></span>
-                  <span className="onb-model-state">{models[m.key] ? 'Ready' : downloading ? 'Downloading' : 'Not downloaded'}</span>
+                  <span className="onb-model">{m.label}<small>{NOTES[key]}</small></span>
+                  <span className="onb-model-state">
+                    {m.ready ? 'Ready' : status?.current === key
+                      ? <span className="num">{formatBytes(m.bytes)} of {formatBytes(m.total)}</span>
+                      : downloading ? 'Waiting' : <span className="num">{formatBytes(m.total)}</span>}
+                  </span>
+                  {status?.current === key && (
+                    <span className="onb-track" aria-hidden="true">
+                      <span style={{ transform: `scaleX(${m.total ? m.bytes / m.total : 0})` }} />
+                    </span>
+                  )}
                 </li>
               ))}
             </ul>
-            {allReady ? (
+            {status?.error && !downloading && (
+              <div className="notice notice--error" role="alert">{status.error}</div>
+            )}
+            {status?.ready ? (
               <button type="button" className="btn btn--primary onb-next" onClick={() => setStep(3)}>Continue</button>
             ) : (
-              <button type="button" className="btn btn--primary onb-next" onClick={download} disabled={downloading}>
-                {downloading ? 'Downloading, this takes a few minutes' : 'Download models'}
+              <button type="button" className="btn btn--primary onb-next" onClick={() => downloadModels().catch(() => {})} disabled={downloading || !status}>
+                {downloading
+                  ? <>Downloading <span className="num">{formatBytes(done)} of {formatBytes(total)}</span></>
+                  : status?.error ? 'Try again' : 'Download models'}
               </button>
             )}
           </>
@@ -96,16 +130,28 @@ export default function Onboarding({ onComplete }) {
         {step === 3 && (
           <>
             <h1>Add your first course</h1>
-            <p>Pick a folder with one course’s lecture videos, slides and notes. You can add more courses later from the Library.</p>
-            <button type="button" className="onb-folder" onClick={pickFolder}>
+            <p>Pick a folder with one course’s lecture recordings, slides and notes. You can add more courses later from the Library.</p>
+            <button
+              type="button"
+              className={`onb-folder ${dropProps['data-over'] ? 'is-over' : ''}`}
+              onClick={async () => { const p = await pickFolder().catch(() => ''); if (p) setFolder(p); }}
+              {...dropProps}
+            >
               <span className="material-symbols-outlined" aria-hidden="true">folder_open</span>
-              {folder || 'Choose a folder…'}
+              {folder || 'Choose a folder, or drop one here'}
             </button>
             {error && <div className="notice notice--error" role="alert">{error}</div>}
             <div className="onb-row">
+              <button type="button" className="btn btn--quiet" onClick={trySample} disabled={sample?.state === 'downloading'}>
+                {sample?.state === 'downloading'
+                  ? <>Getting the sample course <span className="num">{Math.round((sample.progress || 0) * 100)}%</span></>
+                  : 'Try a sample course'}
+              </button>
               <button type="button" className="btn btn--quiet" onClick={finish}>Skip for now</button>
               <button type="button" className="btn btn--primary" onClick={finish} disabled={!folder}>Start indexing</button>
             </div>
+            {sample?.state === 'failed' && <div className="notice notice--error" role="alert">{sample.error}</div>}
+            <p className="onb-note">The sample is one MIT OpenCourseWare lecture with its slides (CC BY-NC-SA), about <span className="num">{sample?.size_mb || 160} MB</span>.</p>
           </>
         )}
       </div>

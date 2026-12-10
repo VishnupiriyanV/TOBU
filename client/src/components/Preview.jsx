@@ -1,22 +1,59 @@
-import { useRef, useState } from 'react';
-import { getMediaServeUrl, openMediaNative } from '../api';
-import { TYPE_META, typeOf, baseName, folderName, locationLabel, citation } from '../lib/format';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { API_BASE, captionsUrl, getLinks, getMediaServeUrl, openMediaNative } from '../api';
+import { TYPE_META, typeOf, baseName, folderName, locationLabel, citation, formatTimestamp, isTimed } from '../lib/format';
 import PdfPage from './PdfPage';
+import Transcript from './Transcript';
 import './Preview.css';
 
-// Right-hand pane for one search result: the lecture at the right moment, or the right slide.
-export default function Preview({ item, onClose }) {
+const thumbUrl = (p) => `${API_BASE}/media/thumbnail?path=${encodeURIComponent(p)}`;
+
+function openOriginal(url) {
+  if (window.electron?.openExternal) window.electron.openExternal(url);
+  else window.open(url, '_blank', 'noopener');
+}
+
+// Right-hand pane for one result: the lecture at the right moment, or the right slide,
+// with what links them: the slide on screen now, or the lectures that showed this slide.
+export default function Preview({ item, onClose, onOpen }) {
   const t = typeOf(item);
   const meta = TYPE_META[t];
+  const timed = isTimed(t);
   const url = getMediaServeUrl(item.file_path);
-  const videoRef = useRef(null);
+  const playerRef = useRef(null);
+  const stickyRef = useRef(null);
+  const bodyRef = useRef(null);
+
+  // The player stays at the top while the transcript scrolls. Keep what gets focus or
+  // scrolled to (a Tab to "Play from", a clicked line) out from under it.
+  useEffect(() => {
+    const sticky = stickyRef.current;
+    const body = bodyRef.current;
+    if (!sticky || !body || typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(() => body.style.setProperty('--player-h', `${sticky.offsetHeight}px`));
+    ro.observe(sticky);
+    return () => ro.disconnect();
+  });
   const [copied, setCopied] = useState(false);
+  const [time, setTime] = useState(null);
+  const [links, setLinks] = useState(null);
+  const [page, setPage] = useState(t === 'pdf' ? Number(item.start) || 1 : null);
   const loc = locationLabel(item);
   const start = item.start != null ? Number(item.start) : null;
+  const shown = item.match_kind === 'shown';
 
-  const jump = () => {
-    const v = videoRef.current;
-    if (v && start != null) { v.currentTime = start; v.play(); }
+  useEffect(() => {
+    let alive = true;
+    if (t === 'video' || t === 'pdf') {
+      getLinks(item.file_path).then((d) => alive && setLinks(d)).catch(() => {});
+    }
+    return () => { alive = false; };
+  }, [item.file_path, t]);
+
+  const seek = (s, play = true) => {
+    const p = playerRef.current;
+    if (!p || s == null) return;
+    p.currentTime = s;
+    if (play) p.play().catch(() => {});
   };
 
   const copy = async () => {
@@ -25,6 +62,18 @@ export default function Preview({ item, onClose }) {
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   };
+
+  // The slide on screen at the player's current moment
+  const slideNow = useMemo(() => {
+    const moments = links?.moments || [];
+    const at = time ?? start ?? 0;
+    return moments.find((m) => m.start <= at && at < m.end) || null;
+  }, [links, time, start]);
+
+  // Lectures that showed the slide page being viewed
+  const discussed = t === 'pdf' ? (links?.pages?.[page] || []) : [];
+
+  const Player = t === 'audio' ? 'audio' : 'video';
 
   return (
     <div className="preview">
@@ -41,32 +90,65 @@ export default function Preview({ item, onClose }) {
         </button>
       </header>
 
-      <div className="preview-body">
-        {t === 'video' && (
-          <video
-            ref={videoRef}
-            className="preview-video"
-            src={url}
-            controls
-            preload="metadata"
-            onLoadedMetadata={(e) => { if (start != null) e.currentTarget.currentTime = start; }}
-          />
+      <div className="preview-body" ref={bodyRef}>
+        {timed && (
+          <div className="preview-player" ref={stickyRef}>
+            <Player
+              ref={playerRef}
+              className={t === 'audio' ? 'preview-audio' : 'preview-video'}
+              src={url}
+              controls
+              preload="metadata"
+              onLoadedMetadata={(e) => { if (start != null) e.currentTarget.currentTime = start; }}
+              onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
+            />
+            {slideNow && (
+              <button
+                type="button"
+                className="preview-slide-now"
+                onClick={() => onOpen?.({ file_path: slideNow.pdf_path, file_name: slideNow.file_name, start: slideNow.page, source_type: 'pdf' })}
+              >
+                <span className="material-symbols-outlined" aria-hidden="true">slideshow</span>
+                <span>On screen: <span className="preview-slide-name">{slideNow.file_name}</span>, page <span className="num">{slideNow.page}</span></span>
+              </button>
+            )}
+          </div>
         )}
-        {t === 'pdf' && <PdfPage url={url} page={start || 1} />}
+        {t === 'pdf' && <PdfPage key={item.start} url={url} page={start || 1} onPageChange={setPage} />}
 
-        {item.text && (
+        {(item.text || (shown && item.thumbnail)) && (
           <section className="preview-passage" aria-label="Matching passage">
             <div className="preview-passage-head">
-              <span>{t === 'video' ? 'What was said' : 'Matching passage'}</span>
-              {t === 'video' && loc && (
-                <button type="button" className="preview-time" onClick={jump}>
+              <span>{shown ? 'Shown on screen' : timed ? 'What was said' : 'Matching passage'}</span>
+              {timed && loc && (
+                <button type="button" className="preview-time" onClick={() => seek(start)}>
                   <span className="material-symbols-outlined" aria-hidden="true">play_arrow</span>
                   Play from <span className="num">{loc}</span>
                 </button>
               )}
               {t === 'pdf' && loc && <span>Page <span className="num">{start}</span></span>}
             </div>
-            <blockquote>{item.text}</blockquote>
+            {item.also_shown && item.screen_text && (
+              <p className="preview-also-shown"><span>Also on screen:</span> {item.screen_text}</p>
+            )}
+            {item.text
+              ? <blockquote className={shown ? 'is-screen' : ''}>{item.passage || item.text}</blockquote>
+              : <img className="preview-frame" src={thumbUrl(item.thumbnail)} alt={`Frame at ${loc}`} />}
+          </section>
+        )}
+
+        {t === 'pdf' && discussed.length > 0 && (
+          <section className="preview-links" aria-label="Where this slide was discussed">
+            <h3>Page <span className="num">{page}</span> in lectures</h3>
+            <ul>
+              {discussed.map((m) => (
+                <li key={`${m.video_path}-${m.start}`}>
+                  <button type="button" className="link" onClick={() => onOpen?.({ file_path: m.video_path, file_name: m.file_name, start: m.start, source_type: 'video' })}>
+                    <span className="num">{formatTimestamp(m.start)}</span> in {m.file_name}
+                  </button>
+                </li>
+              ))}
+            </ul>
           </section>
         )}
 
@@ -79,7 +161,21 @@ export default function Preview({ item, onClose }) {
             <span className="material-symbols-outlined" aria-hidden="true">open_in_new</span>
             Open file
           </button>
+          {item.origin_url && (
+            <button type="button" className="btn btn--quiet" onClick={() => openOriginal(item.origin_url)}>
+              <span className="material-symbols-outlined" aria-hidden="true">link</span>
+              Original page
+            </button>
+          )}
+          {timed && (
+            <a className="btn btn--quiet" href={captionsUrl(item.file_path, 'srt')} download>
+              <span className="material-symbols-outlined" aria-hidden="true">closed_caption</span>
+              Captions
+            </a>
+          )}
         </div>
+
+        {timed && <Transcript filePath={item.file_path} time={time} onSeek={(s) => seek(s)} />}
       </div>
     </div>
   );

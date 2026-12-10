@@ -27,9 +27,9 @@ export default function StatusBar({ library }) {
     <div className={`status ${tone ? `status--${tone}` : ''}`} role="status">
       <span className="status-text">{text}</span>
       {stats.running && !offline && (
-        <span className="status-progress" aria-label={`${Math.round(stats.running.progress || 0)} percent`}>
-          <span className="status-track"><span style={{ transform: `scaleX(${(stats.running.progress || 0) / 100})` }} /></span>
-          <span className="num">{Math.round(stats.running.progress || 0)}%</span>
+        <span className="status-progress" aria-label={`${Math.round((stats.running.progress || 0) * 100)} percent`}>
+          <span className="status-track"><span style={{ transform: `scaleX(${stats.running.progress || 0})` }} /></span>
+          <span className="num">{Math.round((stats.running.progress || 0) * 100)}%</span>
         </span>
       )}
       {stats.pending.length > 1 && !offline && stats.running && (

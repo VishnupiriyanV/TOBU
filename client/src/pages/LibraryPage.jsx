@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import {
-  browseFile, browseFolder, ingestFile, ingestFolder,
+  pickFiles, pickFolder, ingestFile, ingestFolder,
   reindexFile, deleteFile, retryJob, removeFolder,
 } from '../api';
-import { TYPE_META, typeOf, formatDuration, stageLabel } from '../lib/format';
+import { TYPE_META, typeOf, formatDuration, stageLabel, timeLeft, isTimed } from '../lib/format';
+import { droppedPath } from '../lib/useDropFolder';
+import { AddFromLink, Recorder, SpeechSetting } from '../components/LibraryTools';
 import './LibraryPage.css';
 
 function FileState({ file, onRetry }) {
@@ -12,13 +14,21 @@ function FileState({ file, onRetry }) {
     case 'indexed':
       return <span className="state state--ok">Ready</span>;
     case 'running':
+      // progress is a fraction, 0 to 1
       return (
-        <span className="state state--busy">
-          <span className="state-track" aria-hidden="true">
-            <span style={{ transform: `scaleX(${(file.progress || 0) / 100})` }} />
+        <span className="state-busy-cell">
+          <span className="state state--busy">
+            <span className="state-track" aria-hidden="true">
+              <span style={{ transform: `scaleX(${file.progress || 0})` }} />
+            </span>
+            <span>{stageLabel(file.stage)}</span>
+            <span className="num">{Math.round((file.progress || 0) * 100)}%</span>
           </span>
-          <span>{stageLabel(file.stage)}</span>
-          <span className="num">{Math.round(file.progress || 0)}%</span>
+          {(file.eta_seconds != null || file.searchable_so_far) && (
+            <span className="state-eta">
+              {[file.eta_seconds != null && timeLeft(file.eta_seconds), file.searchable_so_far && 'searchable so far'].filter(Boolean).join(' · ')}
+            </span>
+          )}
         </span>
       );
     case 'queued':
@@ -42,6 +52,9 @@ export default function LibraryPage() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState(null);
   const [confirm, setConfirm] = useState(null); // folder pending removal
+  const [panel, setPanel] = useState(null); // 'link' | 'record'
+  const [dropping, setDropping] = useState(false);
+  const linkDone = useCallback(() => refresh(), [refresh]);
 
   const act = async (fn, okMsg) => {
     setBusy(true);
@@ -57,21 +70,33 @@ export default function LibraryPage() {
     }
   };
 
-  const addFolder = () => act(async () => {
-    const { path } = await browseFolder();
-    if (!path) return null;
+  const addFolderAt = (path) => act(async () => {
     const r = await ingestFolder(path, true);
     return r.queued
       ? `Added ${r.queued} file${r.queued === 1 ? '' : 's'}. Indexing runs in the background, and new files in this folder are picked up automatically.`
       : 'Course added. No new lectures, PDFs or notes found yet. New files dropped in this folder are picked up automatically.';
   });
 
+  const addFolder = async () => {
+    const path = await pickFolder().catch(() => '');
+    if (path) addFolderAt(path);
+  };
+
   const addFile = () => act(async () => {
-    const { path } = await browseFile();
-    if (!path) return null;
-    await ingestFile(path);
-    return 'File added. Indexing runs in the background.';
+    const paths = await pickFiles();
+    if (!paths.length) return null;
+    for (const p of paths) await ingestFile(p, null);
+    return `${paths.length === 1 ? 'File' : `${paths.length} files`} added. Indexing runs in the background.`;
   });
+
+  // Drop a course folder anywhere on the page
+  const onDrop = (e) => {
+    e.preventDefault();
+    setDropping(false);
+    const p = droppedPath(e);
+    if (p) addFolderAt(p);
+    else setNotice({ type: 'err', text: 'Drop a folder from your file manager. In a web browser, use Add course folder instead.' });
+  };
 
   const doRemoveFolder = (folder) => act(async () => {
     setConfirm(null);
@@ -85,18 +110,36 @@ export default function LibraryPage() {
     .reduce((s, f) => s + (f.duration_seconds || 0), 0) / 3600;
 
   return (
-    <div className="library">
+    <div
+      className={`library ${dropping ? 'is-dropping' : ''}`}
+      onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDropping(true); } }}
+      onDragLeave={(e) => { if (e.currentTarget === e.target) setDropping(false); }}
+      onDrop={onDrop}
+    >
       <header className="library-head">
         <h1>Library</h1>
         <div className="library-actions">
+          <button type="button" className="btn btn--quiet" onClick={() => setPanel(panel === 'record' ? null : 'record')} disabled={offline || !folders?.length} aria-expanded={panel === 'record'}>
+            <span className="material-symbols-outlined" aria-hidden="true">mic</span>
+            Record
+          </button>
+          <button type="button" className="btn btn--quiet" onClick={() => setPanel(panel === 'link' ? null : 'link')} disabled={offline || !folders?.length} aria-expanded={panel === 'link'}>
+            <span className="material-symbols-outlined" aria-hidden="true">link</span>
+            Add from a link
+          </button>
           <button type="button" className="btn" onClick={addFile} disabled={busy || offline}>
-            Add file
+            Add files
           </button>
           <button type="button" className="btn btn--primary" onClick={addFolder} disabled={busy || offline}>
             Add course folder
           </button>
         </div>
       </header>
+
+      {panel === 'link' && folders?.length > 0 && <AddFromLink folders={folders} onDone={linkDone} onClose={() => setPanel(null)} />}
+      {panel === 'record' && folders?.length > 0 && (
+        <Recorder folders={folders} onClose={() => setPanel(null)} onDone={(text) => { setNotice({ type: 'ok', text }); refresh(); }} />
+      )}
 
       {stats.total > 0 ? (
         <dl className="library-figures">
@@ -125,7 +168,7 @@ export default function LibraryPage() {
       {folders && folders.length === 0 && !offline && (
         <div className="empty">
           <h2>No courses yet</h2>
-          <p>Add a folder with your lecture videos (.mp4, .mkv, .mov), slides (.pdf) and notes (.md, .txt). TOBU transcribes and indexes them on this computer. Nothing is uploaded.</p>
+          <p>Add a folder with your lecture recordings (.mp4, .mov, .mp3, .m4a), slides (.pdf) and notes (.md, .txt), or drop one onto this page. TOBU transcribes and indexes them on this computer. Nothing is uploaded.</p>
           <button type="button" className="btn btn--primary" onClick={addFolder} disabled={busy}>
             Add course folder
           </button>
@@ -201,12 +244,13 @@ export default function LibraryPage() {
                       <tr key={file.file_path}>
                         <td className="files-name" title={file.file_path}>
                           {file.file_name}
+                          {file.origin_url && <small className="files-origin">from {new URL(file.origin_url).hostname.replace(/^www\./, '')}</small>}
                           {file.state === 'failed' && file.error_message && (
                             <small className="files-error">{file.error_message}</small>
                           )}
                         </td>
                         <td className="files-kind">{TYPE_META[t].label}</td>
-                        <td className="files-len num">{t === 'video' ? formatDuration(file.duration_seconds) : ''}</td>
+                        <td className="files-len num">{isTimed(t) ? formatDuration(file.duration_seconds) : ''}</td>
                         <td>
                           <FileState
                             file={file}
@@ -242,6 +286,8 @@ export default function LibraryPage() {
           </section>
         );
       })}
+
+      {folders?.length > 0 && <SpeechSetting />}
     </div>
   );
 }

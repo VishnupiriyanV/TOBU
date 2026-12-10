@@ -190,3 +190,7 @@
   .search-sheet:has(.preview) { display: flex; position: fixed; inset: 56px 0 0; z-index: var(--z-modal); }
   .search-index { padding: var(--space-lg) var(--space-md) 0; }
 }
+
+.search-image { flex: none; height: 40px; width: 40px; }
+.search-views { display: flex; gap: var(--space-md); padding-left: var(--space-md); border-left: var(--rule-hair) solid var(--color-rule); }
+.hit-frame { width: 160px; aspect-ratio: 16 / 9; object-fit: cover; background: var(--color-ink); }
