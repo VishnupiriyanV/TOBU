@@ -28,10 +28,14 @@ TOBU transcribes every lecture on your own machine, indexes the slides and notes
 
 - **Ask in plain language.** "where was backprop explained?" finds the passage even if the lecturer said "propagating the error backwards".
 - **Jump to the moment.** Video results play from the matched timestamp. Slide results open on the matched page.
-- **One library per course.** Add a folder (subfolders like `week1/` stay in the same course). TOBU watches it for new lectures and picks up `.mp4 .mkv .avi .mov .webm`, `.pdf`, `.md` and `.txt` files and shows indexing progress per file.
-- **Filter** by lectures, slides or notes, and by course.
-- **Copy quote with source.** Copies the passage with `file (12:31)`, ready for your notes.
-- **Private.** Every model runs locally. Nothing leaves your computer, and it works offline once models are downloaded.
+- **Find what was shown, not only said.** TOBU reads the slides, code and board on screen, so a formula that was only written down is still found.
+- **Slides linked to lectures.** While a lecture plays, TOBU shows which slide is on screen. Open a slide to see every moment it was discussed.
+- **Across the course.** One query, one row per lecture: see every lecture a topic comes up in, in course order.
+- **Transcript and chapters.** Read along with the current line highlighted, click any line to jump there, export captions (SRT).
+- **Search by screenshot.** Paste or drop a screenshot of a slide to find when it was shown.
+- **Add lectures any way.** A course folder (watched for new files), single files, a link (YouTube, Vimeo, public Panopto), or record from the microphone. Video, audio (`.mp3 .m4a .wav`…), PDF, Markdown and text.
+- **Searchable while it indexes.** Each lecture becomes searchable in chunks as it is transcribed, with time left shown. Slides and notes go first.
+- **Private.** Every model runs locally. Nothing leaves your computer, and it works offline once the models are downloaded.
 
 ![The Library: courses, files and live indexing progress](docs/library.png)
 
@@ -41,16 +45,50 @@ TOBU transcribes every lecture on your own machine, indexes the slides and notes
 
 | Stage | Tech |
 |---|---|
-| Speech to text with timestamps | Faster-Whisper `distil-large-v3`, VAD-filtered |
+| Speech to text with timestamps | Faster-Whisper: `large-v3-turbo` with a GPU, `small` without |
 | Slides and notes | PyMuPDF page extraction, paragraph chunking for Markdown/TXT |
 | Semantic search | `all-MiniLM-L6-v2` embeddings in LanceDB |
 | Keyword search | SQLite FTS5 |
-| Ranking | Reciprocal Rank Fusion of semantic + keyword results |
-| Video frames | CLIP `ViT-B-32` frame embeddings |
+| Ranking | Reciprocal Rank Fusion of meaning, exact words, screen text and frames |
+| Video frames | CLIP `ViT-B-32` frame embeddings every 2 s; RapidOCR reads settled screens |
+| Slide linking | CLIP picture match or OCR word overlap between frames and PDF pages |
 | Job queue | SQLite-backed queue with retries, progress and crash recovery; watchdog file watcher |
 | App | FastAPI backend, React + Vite UI, Electron shell, PyInstaller bundle |
 
 ---
+
+## Accuracy
+
+Measured on three real lectures (MIT 6.0001, Fall 2016, lectures 1–3, about 2 hours) with
+30 questions written the way a student would ask them ("how does a while loop work",
+"epsilon close enough answer"). The right answer for each comes from **MIT's human-made
+captions**, not from TOBU's own transcript, so speech-recognition mistakes count against TOBU.
+A hit counts when it is in the right lecture within 30 seconds of the answer.
+
+| Search | Right moment first | In the top 5 |
+|---|---|---|
+| TOBU (meaning + exact words + screen) | **83%** | **97%** |
+| Meaning only | 80% | 97% |
+| Exact words only (like Ctrl+F) | 23% | 23% |
+
+Exact-word search fails because students don't use the lecturer's words. These questions are
+about what was said, so reading the screen did not change the score here; it matters for
+formulas and code that are shown but not read aloud. Reproduce with `scripts/evaluate.py`
+(the questions are in `scripts/eval_queries.json`).
+
+## Speed
+
+A 43-minute lecture on a laptop (Intel i5-12450H, RTX 3050 6 GB):
+
+| Step | With the GPU | CPU only |
+|---|---|---|
+| Speech to text | 2–4 min (`large-v3-turbo`) | about 5 min (`small`) |
+| Reading the screen (frames + OCR) | 3–5 min | longer: CLIP runs on the CPU |
+| Searchable | after the first 5 minutes of audio | same |
+
+Word error rate against the human captions: 6.8% (`large-v3-turbo`) and 7.3% (`small`) on
+lecture 1; 4.4% on lecture 2 (`large-v3-turbo`). If another program fills the GPU, TOBU
+switches to the CPU and, in auto mode, to the faster model.
 
 ## Architecture
 
@@ -92,7 +130,8 @@ TOBU transcribes every lecture on your own machine, indexes the slides and notes
 
 | Model | Purpose | Source |
 |---|---|---|
-| `distil-large-v3` | Speech-to-text transcription | [Faster-Whisper](https://github.com/SYSTRAN/faster-whisper) |
+| `large-v3-turbo` (GPU) or `small` (CPU) | Speech-to-text transcription, multilingual | [Faster-Whisper](https://github.com/SYSTRAN/faster-whisper) |
+| RapidOCR (PP-OCR, ONNX) | Reading slides, code and board text in frames | [RapidOCR](https://github.com/RapidAI/RapidOCR) |
 | `clip-ViT-B-32` | Visual frame understanding & search | [CLIP via sentence-transformers](https://huggingface.co/sentence-transformers/clip-ViT-B-32) |
 | `all-MiniLM-L6-v2` | Semantic text embeddings | [sentence-transformers](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) |
 | `distilbart-cnn-6-6` | Automatic content summarization | [sshleifer/distilbart-cnn-6-6](https://huggingface.co/sshleifer/distilbart-cnn-6-6) |
@@ -106,15 +145,16 @@ TOBU transcribes every lecture on your own machine, indexes the slides and notes
 - **OS:** Windows 10/11 (64-bit) · macOS 12+ · Linux (Ubuntu 20.04+)
 - **Python:** 3.10 or later
 - **Node.js:** 18 or later
-- **FFmpeg:** Must be on your system `PATH` ([Download here](https://ffmpeg.org/download.html))
+- **FFmpeg:** Bundled (imageio-ffmpeg). A system FFmpeg is used when present.
 - **RAM:** 8 GB minimum (16 GB recommended)
-- **GPU:** Optional — CUDA 12 supported for faster transcription
+- **GPU:** Optional. An NVIDIA GPU makes transcription about 4x faster (see [Speed](#speed))
 
 ### Supported File Types
 
 | Type | Extensions |
 |---|---|
 | Video | `.mp4` `.mkv` `.avi` `.mov` `.webm` |
+| Audio | `.mp3` `.m4a` `.wav` `.ogg` `.flac` `.aac` `.opus` |
 | Documents | `.pdf` |
 | Notes | `.md` `.txt` |
 
@@ -143,7 +183,7 @@ source .venv/bin/activate
 pip install -r backend/search_and_index/requirements.txt
 ```
 
-> **GPU Acceleration (Optional):** If you have an NVIDIA GPU with CUDA 12, uncomment the CUDA lines in `requirements.txt` before installing.
+> **NVIDIA GPU (optional):** also run `pip install nvidia-cublas-cu12 nvidia-cudnn-cu12`. TOBU finds these libraries itself and falls back to the CPU if they are missing.
 
 ### 3. Install Node Dependencies
 
@@ -164,7 +204,7 @@ To pre-download manually:
 python backend/search_and_index/model_downloader.py
 ```
 
-This downloads ~1.5 GB of models into the `models/` directory.
+This downloads the models this computer needs into `models/`: about 1.6 GB without a GPU, 2.7 GB with one.
 
 ---
 
@@ -184,28 +224,40 @@ The Electron window will open automatically once the React dev server is ready o
 
 ## Building for Distribution
 
-A single PowerShell script handles the full build pipeline:
-
-```powershell
-.\build_tobu.ps1
+```bash
+npm run dist
 ```
 
-This will:
-1. Build the React frontend (`client/dist/`)
-2. Sync the UI into the Electron shell (`desktop/ui/`)
-3. Bundle the Python backend with PyInstaller
-4. Package everything into a desktop installer via `electron-builder`
+This builds the interface (`client/dist/`), bundles the engine with PyInstaller (`scripts/build_backend.py` → `dist/fastapi-server/`), and packages both with electron-builder into `release/`: an NSIS installer on Windows, a DMG on macOS, an AppImage on Linux. Models are not bundled; the app downloads them on first run.
 
-The output installer will be in `release/`.
+Pushing a version tag (`git tag v1.2.0 && git push --tags`) runs `.github/workflows/release.yml`, which builds all three on GitHub Actions and attaches them to a release. The builds are unsigned: Windows SmartScreen and macOS Gatekeeper will warn until signing certificates are added.
 
 ---
 
 ## Testing
 
-### Library tests (no ML deps needed)
+### Backend tests (no models needed)
 
 ```bash
-python tests/test_library.py
+python -m pytest tests
+```
+
+### Interface walkthrough (no models needed)
+
+Runs the interface in Chrome against a fake backend and checks 82 behaviours.
+
+```bash
+cd tests/ui && npm install
+npm --prefix ../../client run dev &   # interface on :5173
+node walkthrough.mjs                   # port 8000 must be free
+```
+
+### Search accuracy
+
+See [Accuracy](#accuracy). With the backend running and a course indexed:
+
+```bash
+python scripts/evaluate.py --captions DIR --course "DIR/MIT 6.0001"
 ```
 
 ### Smoke Test the API
@@ -322,7 +374,9 @@ The backend exposes a versioned REST API at `http://127.0.0.1:8000/api/v1/`.
 
 | Method | Endpoint | Description |
 |---|---|---|
-| `POST` | `/search/hybrid` | Hybrid search. Body: `query`, `limit`, `source_types` (`video`/`pdf`/`note`), `folders`, `date_from`, `date_to`, `min_score` |
+| `POST` | `/search/hybrid` | Hybrid search. Body: `query`, `limit`, `source_types` (`video`/`audio`/`pdf`/`note`), `folders`, `date_from`, `date_to`, `min_score`, `signals` (any of `semantic`, `keyword`, `screen`, `frame`) |
+| `POST` | `/search/timeline` | Same body; confident hits grouped by file, in course order |
+| `POST` | `/search/image` | Multipart `image`: lecture moments and slide pages that look like it |
 | `POST` | `/search/semantic?query=` | Semantic-only search |
 | `POST` | `/search/keyword?query=` | FTS5 keyword-only search |
 | `GET` | `/library` | Every indexed or queued file with its state, grouped by folder |
@@ -335,8 +389,15 @@ The backend exposes a versioned REST API at `http://127.0.0.1:8000/api/v1/`.
 | `POST` | `/jobs/{id}/retry` · `/jobs/{id}/cancel` | Retry a failed job, cancel a queued one |
 | `GET` | `/media/serve?file_path=` | Stream an indexed file to the player |
 | `GET` | `/media/{id}` · `/media/{id}/segments` | File metadata and transcript segments |
+| `GET` | `/media/transcript?file_path=` | Transcript with chapters |
+| `GET` | `/media/links?file_path=` | Slide pages shown in a lecture, or lecture moments for each page of a PDF |
+| `GET` | `/media/captions?file_path=&format=srt\|vtt` | Captions file |
+| `POST` | `/ingest/url` · `GET /ingest/downloads` | Download a lecture from a link (`url`, `folder_path`) and its progress |
+| `POST` | `/ingest/recording` | Multipart `audio` + `folder_path`: save a microphone recording and index it |
+| `POST` | `/sample/install` · `GET /sample/status` | Download and index the sample course |
 | `GET` | `/health` · `/system/status` | Health and queue stats |
-| `GET` | `/system/models/status` · `POST /system/models/download` | Model download state |
+| `GET` | `/system/models/status` · `POST /system/models/download` | Model download state, bytes per model |
+| `GET` · `POST` | `/system/settings` | `transcription_quality`: `auto`, `fast` or `best` |
 
 All responses follow a consistent envelope:
 ```json
@@ -355,7 +416,12 @@ TOBU/
 │       ├── api_app.py            # FastAPI app + lifespan (worker + watcher startup)
 │       ├── api_routes_*.py       # Route handlers (search, jobs, ingest, media, system)
 │       ├── aural_engine.py       # Whisper transcription + ffmpeg audio extraction
-│       ├── visual_engine.py      # CLIP frame embedding + thumbnail generation
+│       ├── visual_engine.py      # CLIP frames, slide-page embeddings, settled-screen OCR
+│       ├── ocr.py                # RapidOCR (Tesseract fallback)
+│       ├── slide_links.py        # Which slide page was on screen when
+│       ├── study.py              # Transcript, chapters, captions, course timeline
+│       ├── sources.py            # Download from a link, recordings, sample course
+│       ├── vocabulary.py         # Key terms (chapter titles)
 │       ├── semantic_engine.py    # MiniLM embeddings + LanceDB vector store
 │       ├── document_engine.py    # PDF (PyMuPDF) + Markdown/TXT processing
 │       ├── summarizer.py         # DistilBART summarization
@@ -375,8 +441,11 @@ TOBU/
 ├── data/                         # SQLite DB, LanceDB vectors, thumbnails
 ├── watch/                        # Default vault drop folder
 ├── scripts/
-│   └── build_backend.py          # PyInstaller build script
-├── build_tobu.ps1                # One-shot full build script (Windows)
+│   ├── build_backend.py          # PyInstaller build script
+│   └── evaluate.py               # Search accuracy against human captions
+├── tests/                        # pytest backend tests; ui/ browser walkthrough
+├── build-resources/              # App icons
+├── .github/workflows/release.yml # Installers for Windows, macOS, Linux
 └── tobu-server.spec              # PyInstaller spec file
 ```
 
@@ -384,26 +453,23 @@ TOBU/
 
 ## Roadmap
 
-### Near-Term
-- [ ] **Multi-vault support** — manage multiple named watch folders independently
-- [x] **In-app playback** — click a transcript segment to jump to that timestamp in an embedded video player
-- [ ] **Visual search from image** — drag-and-drop an image to find visually similar frames across all indexed videos
-- [x] **Re-index on demand** — force re-processing of a file even when hash is unchanged
-- [x] **Search filters in UI** — expose source type, date range, and folder filters in the frontend
+### Done
+- [x] In-app playback with a follow-along transcript and chapters
+- [x] Search by screenshot; reading slides, code and board text off the screen
+- [x] Slides linked to the lecture moments they were shown
+- [x] Audio files and microphone recordings; lectures from a link
+- [x] Course folders added, watched and removed from the UI
+- [x] Captions export (SRT, VTT)
+- [x] Installer config and release workflow for Windows, macOS and Linux (the workflow has not run on GitHub yet; builds are unsigned)
 
-### Medium-Term
-- [ ] **Audio file support** — index `.mp3`, `.m4a`, `.wav` without video
-- [ ] **GPU progress reporting** — live VRAM usage in the System panel
-- [ ] **Export results** — save search results and transcripts to Markdown
-- [ ] **macOS and Linux installers** — finalize cross-platform packaging with electron-builder
-- [ ] **Configurable watch folders** — add/remove vault folders from within the UI
+### Next
+- [ ] Code signing for Windows and macOS
+- [ ] Scanned PDFs (OCR of page images)
+- [ ] Speaker labels (lecturer vs. student questions)
+- [ ] Export search results and transcripts to Markdown
 
-### Long-Term
-- [ ] **Local LLM integration** — RAG-style Q&A over your vault using a local LLM (Ollama / llama.cpp)
-- [ ] **Speaker diarization** — identify and label different speakers in a recording
-- [ ] **OCR support** — index text from scanned PDFs and images
-- [ ] **Mobile companion** — remote search via a local network endpoint
-- [ ] **Plugin system** — allow custom ingestion engines for new file types
+TOBU deliberately does not generate answers with a language model: it shows where your
+lecturer said it, so nothing it returns can be made up.
 
 ---
 
