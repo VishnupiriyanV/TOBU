@@ -128,6 +128,10 @@ try {
   const clip = await page.evaluate(() => navigator.clipboard.readText()).catch((e) => 'ERR ' + e.message);
   check('copy quote puts passage + source on clipboard', clip.includes('gradient descent') && clip.includes('(12:31)'), clip.slice(-60));
   check('copy button confirms', (await text('.preview-actions .btn')).includes('Copied'));
+  await page.evaluate(() => { window.__opened = []; window.open = (u) => { window.__opened.push(u); }; });
+  const watch = await page.$$eval('.preview-actions .btn', (bs) => { const b = bs.find((x) => x.innerText.includes('Watch on YouTube')); b?.click(); return !!b; });
+  const opened = await page.evaluate(() => window.__opened[0] || '');
+  check('lecture from YouTube opens there at the moment', watch && opened.includes('t=751s'), opened);
 
   // PDF
   await page.click('.hits li:nth-child(2) .hit');

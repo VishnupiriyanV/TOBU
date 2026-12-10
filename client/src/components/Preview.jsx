@@ -12,6 +12,23 @@ function openOriginal(url) {
   else window.open(url, '_blank', 'noopener');
 }
 
+// The lecture's web page at this moment, where the site supports it.
+function atMoment(url, seconds) {
+  let u;
+  try { u = new URL(url); } catch { return { url, site: null }; }
+  const host = u.hostname.replace(/^(www|m)\./, '');
+  const t = Math.max(0, Math.floor(seconds || 0));
+  if (host === 'youtube.com' || host === 'youtu.be') {
+    if (t) u.searchParams.set('t', `${t}s`);
+    return { url: u.toString(), site: 'YouTube' };
+  }
+  if (host === 'vimeo.com') {
+    if (t) u.hash = `t=${t}s`;
+    return { url: u.toString(), site: 'Vimeo' };
+  }
+  return { url, site: null };
+}
+
 // Right-hand pane for one result: the lecture at the right moment, or the right slide,
 // with what links them: the slide on screen now, or the lectures that showed this slide.
 export default function Preview({ item, onClose, onOpen }) {
@@ -166,12 +183,15 @@ export default function Preview({ item, onClose, onOpen }) {
             <span className="material-symbols-outlined" aria-hidden="true">open_in_new</span>
             Open file
           </button>
-          {item.origin_url && (
-            <button type="button" className="btn btn--quiet" onClick={() => openOriginal(item.origin_url)}>
-              <span className="material-symbols-outlined" aria-hidden="true">link</span>
-              Original page
-            </button>
-          )}
+          {item.origin_url && (() => {
+            const web = atMoment(item.origin_url, timed ? start : 0);
+            return (
+              <button type="button" className="btn btn--quiet" onClick={() => openOriginal(web.url)}>
+                <span className="material-symbols-outlined" aria-hidden="true">link</span>
+                {web.site ? `Watch on ${web.site}` : 'Original page'}
+              </button>
+            );
+          })()}
           {timed && (
             <a className="btn btn--quiet" href={captionsUrl(item.file_path, 'srt')} download>
               <span className="material-symbols-outlined" aria-hidden="true">closed_caption</span>
