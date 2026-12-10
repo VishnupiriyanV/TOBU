@@ -1,35 +1,185 @@
 {
-  "about": "Student-style questions for MIT 6.0001 (Fall 2016) lectures 1-3. Each answer is located by an 'anchor' phrase in MIT OCW's human-made captions (.vtt), never by TOBU's own transcript. 'lecture' is the lecture number.",
+  "about": "Student-style questions for MIT 6.0001 (Fall 2016) lectures 1-3. Each answer is located by an 'anchor' phrase in MIT OCW's human-made captions (.vtt), never by TOBU's own transcript. 'lecture' is the lecture number. 'q_es' is the same question in Spanish, for testing search across languages.",
   "queries": [
-    {"q": "difference between declarative and imperative knowledge", "lecture": 1, "anchor": "declarative knowledge"},
-    {"q": "algorithm to find a square root by guessing", "lecture": 1, "anchor": "square root"},
-    {"q": "what is a recipe in computing", "lecture": 1, "anchor": "recipe"},
-    {"q": "fixed program computer vs stored program computer", "lecture": 1, "anchor": "stored program"},
-    {"q": "what are primitives in a programming language", "lecture": 1, "anchor": "primitives"},
-    {"q": "syntax errors vs static semantics", "lecture": 1, "anchor": "static semantic"},
-    {"q": "scalar objects like int and float", "lecture": 1, "anchor": "scalar"},
-    {"q": "how to check the type of something", "lecture": 1, "anchor": "type of an object"},
-    {"q": "casting a number to float", "lecture": 1, "anchor": "convert"},
-    {"q": "binding a variable name to a value", "lecture": 1, "anchor": "binding"},
-    {"q": "computers only do what you tell them", "lecture": 1, "anchor": "what you tell"},
-    {"q": "how to print output", "lecture": 1, "anchor": "print"},
-    {"q": "how to get input typed by the user", "lecture": 2, "anchor": "input from the user"},
-    {"q": "comparing strings and numbers with operators", "lecture": 2, "anchor": "comparison"},
-    {"q": "logical operators and or not", "lecture": 2, "anchor": "and and or"},
-    {"q": "if elif else branching", "lecture": 2, "anchor": "elif"},
-    {"q": "why indentation matters in python", "lecture": 2, "anchor": "indentation"},
-    {"q": "how a while loop works", "lecture": 2, "anchor": "while loop"},
-    {"q": "for loop with range", "lecture": 2, "anchor": "range"},
-    {"q": "break out of a loop early", "lecture": 2, "anchor": "break"},
-    {"q": "infinite loop", "lecture": 2, "anchor": "infinite loop"},
-    {"q": "lost in a forest game example", "lecture": 2, "anchor": "forest"},
-    {"q": "string slicing with step", "lecture": 3, "anchor": "slicing"},
-    {"q": "strings are immutable", "lecture": 3, "anchor": "immutable"},
-    {"q": "guess and check method", "lecture": 3, "anchor": "guess and check"},
-    {"q": "cube root by approximation", "lecture": 3, "anchor": "cube root"},
-    {"q": "epsilon close enough answer", "lecture": 3, "anchor": "epsilon"},
-    {"q": "bisection search halves the interval", "lecture": 3, "anchor": "bisection"},
-    {"q": "iterating over characters in a string", "lecture": 3, "anchor": "characters"},
-    {"q": "length of a string with len", "lecture": 3, "anchor": "len"}
+    {
+      "q": "difference between declarative and imperative knowledge",
+      "lecture": 1,
+      "anchor": "declarative knowledge",
+      "q_es": "diferencia entre conocimiento declarativo e imperativo"
+    },
+    {
+      "q": "algorithm to find a square root by guessing",
+      "lecture": 1,
+      "anchor": "square root",
+      "q_es": "algoritmo para encontrar una raíz cuadrada adivinando"
+    },
+    {
+      "q": "what is a recipe in computing",
+      "lecture": 1,
+      "anchor": "recipe",
+      "q_es": "qué es una receta en computación"
+    },
+    {
+      "q": "fixed program computer vs stored program computer",
+      "lecture": 1,
+      "anchor": "stored program",
+      "q_es": "computadora de programa fijo frente a programa almacenado"
+    },
+    {
+      "q": "what are primitives in a programming language",
+      "lecture": 1,
+      "anchor": "primitives",
+      "q_es": "qué son las primitivas de un lenguaje de programación"
+    },
+    {
+      "q": "syntax errors vs static semantics",
+      "lecture": 1,
+      "anchor": "static semantic",
+      "q_es": "errores de sintaxis frente a semántica estática"
+    },
+    {
+      "q": "scalar objects like int and float",
+      "lecture": 1,
+      "anchor": "scalar",
+      "q_es": "objetos escalares como int y float"
+    },
+    {
+      "q": "how to check the type of something",
+      "lecture": 1,
+      "anchor": "type of an object",
+      "q_es": "cómo saber el tipo de algo"
+    },
+    {
+      "q": "casting a number to float",
+      "lecture": 1,
+      "anchor": "convert",
+      "q_es": "convertir un número a float"
+    },
+    {
+      "q": "binding a variable name to a value",
+      "lecture": 1,
+      "anchor": "binding",
+      "q_es": "asociar el nombre de una variable a un valor"
+    },
+    {
+      "q": "computers only do what you tell them",
+      "lecture": 1,
+      "anchor": "what you tell",
+      "q_es": "las computadoras solo hacen lo que les dices"
+    },
+    {
+      "q": "how to print output",
+      "lecture": 1,
+      "anchor": "print",
+      "q_es": "cómo imprimir la salida"
+    },
+    {
+      "q": "how to get input typed by the user",
+      "lecture": 2,
+      "anchor": "input from the user",
+      "q_es": "cómo leer lo que escribe el usuario"
+    },
+    {
+      "q": "comparing strings and numbers with operators",
+      "lecture": 2,
+      "anchor": "comparison",
+      "q_es": "comparar cadenas y números con operadores"
+    },
+    {
+      "q": "logical operators and or not",
+      "lecture": 2,
+      "anchor": "and and or",
+      "q_es": "operadores lógicos and, or y not"
+    },
+    {
+      "q": "if elif else branching",
+      "lecture": 2,
+      "anchor": "elif",
+      "q_es": "ramificación con if, elif y else"
+    },
+    {
+      "q": "why indentation matters in python",
+      "lecture": 2,
+      "anchor": "indentation",
+      "q_es": "por qué importa la indentación en Python"
+    },
+    {
+      "q": "how a while loop works",
+      "lecture": 2,
+      "anchor": "while loop",
+      "q_es": "cómo funciona un bucle while"
+    },
+    {
+      "q": "for loop with range",
+      "lecture": 2,
+      "anchor": "range",
+      "q_es": "bucle for con range"
+    },
+    {
+      "q": "break out of a loop early",
+      "lecture": 2,
+      "anchor": "break",
+      "q_es": "salir de un bucle antes de tiempo"
+    },
+    {
+      "q": "infinite loop",
+      "lecture": 2,
+      "anchor": "infinite loop",
+      "q_es": "bucle infinito"
+    },
+    {
+      "q": "lost in a forest game example",
+      "lecture": 2,
+      "anchor": "forest",
+      "q_es": "el ejemplo del juego perdido en el bosque"
+    },
+    {
+      "q": "string slicing with step",
+      "lecture": 3,
+      "anchor": "slicing",
+      "q_es": "rebanar cadenas con paso"
+    },
+    {
+      "q": "strings are immutable",
+      "lecture": 3,
+      "anchor": "immutable",
+      "q_es": "las cadenas son inmutables"
+    },
+    {
+      "q": "guess and check method",
+      "lecture": 3,
+      "anchor": "guess and check",
+      "q_es": "método de adivinar y comprobar"
+    },
+    {
+      "q": "cube root by approximation",
+      "lecture": 3,
+      "anchor": "cube root",
+      "q_es": "raíz cúbica por aproximación"
+    },
+    {
+      "q": "epsilon close enough answer",
+      "lecture": 3,
+      "anchor": "epsilon",
+      "q_es": "épsilon, una respuesta lo bastante cercana"
+    },
+    {
+      "q": "bisection search halves the interval",
+      "lecture": 3,
+      "anchor": "bisection",
+      "q_es": "la búsqueda por bisección divide el intervalo a la mitad"
+    },
+    {
+      "q": "iterating over characters in a string",
+      "lecture": 3,
+      "anchor": "characters",
+      "q_es": "recorrer los caracteres de una cadena"
+    },
+    {
+      "q": "length of a string with len",
+      "lecture": 3,
+      "anchor": "len",
+      "q_es": "longitud de una cadena con len"
+    }
   ]
 }

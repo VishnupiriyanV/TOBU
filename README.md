@@ -76,6 +76,19 @@ about what was said, so reading the screen did not change the score here; it mat
 formulas and code that are shown but not read aloud. Reproduce with `scripts/evaluate.py`
 (the questions are in `scripts/eval_queries.json`).
 
+**Other languages.** The same 30 questions asked in Spanish about these English lectures,
+meaning-only search, scored by `scripts/compare_embeddings.py` (its simpler grouping of hits
+gives slightly different numbers from the app):
+
+| Text model | English questions: first / top 5 | Spanish questions: first / top 5 |
+|---|---|---|
+| all-MiniLM-L6-v2 (TOBU's default, 88 MB) | **83% / 97%** | 33% / 57% |
+| paraphrase-multilingual-MiniLM-L12-v2 (470 MB) | 70% / 97% | **57% / 93%** |
+
+The multilingual model costs English questions 13 points on the first result, so English
+stays the default. Lectures recorded in another language have not been measured yet. The
+speech model on a GPU (large-v3-turbo) transcribes 99 languages.
+
 ## Speed
 
 A 43-minute lecture on a laptop (Intel i5-12450H, RTX 3050 6 GB):
