@@ -32,13 +32,13 @@ def fresh_db(tmp_path):
 
 # ── Queue ──
 def test_slides_and_notes_are_indexed_before_lectures():
-    db.enqueue_job("/c/ML/lecture1.mp4", "video")
-    db.enqueue_job("/c/ML/lecture2.mp4", "video")
-    db.enqueue_job("/c/ML/slides.pdf", "pdf")
-    db.enqueue_job("/c/ML/notes.md", "note")
+    db.enqueue_job(os.path.abspath("/c/ML/lecture1.mp4"), "video")
+    db.enqueue_job(os.path.abspath("/c/ML/lecture2.mp4"), "video")
+    db.enqueue_job(os.path.abspath("/c/ML/slides.pdf"), "pdf")
+    db.enqueue_job(os.path.abspath("/c/ML/notes.md"), "note")
     order = [db.fetch_next_job()["file_path"] for _ in range(4)]
-    assert order[:2] == ["/c/ML/slides.pdf", "/c/ML/notes.md"]
-    assert order[2:] == ["/c/ML/lecture1.mp4", "/c/ML/lecture2.mp4"]
+    assert order[:2] == [os.path.abspath("/c/ML/slides.pdf"), os.path.abspath("/c/ML/notes.md")]
+    assert order[2:] == [os.path.abspath("/c/ML/lecture1.mp4"), os.path.abspath("/c/ML/lecture2.mp4")]
 
 
 def test_course_files_newest_first_and_skips_hidden(tmp_path):

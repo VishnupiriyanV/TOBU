@@ -11,6 +11,11 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "backend", "sea
 import sql_database as db  # noqa: E402
 
 
+def P(path):
+    """The engine stores absolute paths; on Windows "/c/ML" becomes "D:\\c\\ML"."""
+    return os.path.abspath(path)
+
+
 def setup_function(_=None):
     tmp = tempfile.mkdtemp()
     db.DATABASE_PATH = os.path.join(tmp, "test.db")
@@ -33,45 +38,45 @@ def _states():
 
 
 def test_nested_folders_group_under_one_course():
-    db.add_course_folder("/c/CS229")
-    _media("/c/CS229/week1/l1.mp4")
-    db.enqueue_job("/c/CS229/week2/l2.mp4", "video")
+    db.add_course_folder(P("/c/CS229"))
+    _media(P("/c/CS229/week1/l1.mp4"))
+    db.enqueue_job(P("/c/CS229/week2/l2.mp4"), "video")
     assert [g["name"] for g in db.list_library()] == ["CS229"]
 
 
 def test_states():
-    _media("/c/ML/l1.mp4")
-    db.update_job_status(db.enqueue_job("/c/ML/l1.mp4", "video")[0], "done")
-    db.enqueue_job("/c/ML/slides.pdf", "pdf")
-    failed = db.enqueue_job("/c/ML/notes.md", "note")[0]
+    _media(P("/c/ML/l1.mp4"))
+    db.update_job_status(db.enqueue_job(P("/c/ML/l1.mp4"), "video")[0], "done")
+    db.enqueue_job(P("/c/ML/slides.pdf"), "pdf")
+    failed = db.enqueue_job(P("/c/ML/notes.md"), "note")[0]
     db.update_job_status(failed, "failed", error_message="boom")
-    assert _states() == {"/c/ML/l1.mp4": "indexed", "/c/ML/slides.pdf": "queued", "/c/ML/notes.md": "failed"}
+    assert _states() == {P("/c/ML/l1.mp4"): "indexed", P("/c/ML/slides.pdf"): "queued", P("/c/ML/notes.md"): "failed"}
 
 
 def test_removed_file_leaves_library():
-    db.enqueue_job("/c/ML/queued.mp4", "video")
-    db.delete_file_records("/c/ML/queued.mp4")
+    db.enqueue_job(P("/c/ML/queued.mp4"), "video")
+    db.delete_file_records(P("/c/ML/queued.mp4"))
     assert _states() == {}
 
 
 def test_reindex_requeues_finished_file():
-    _media("/c/ML/l3.mp4")
-    db.update_job_status(db.enqueue_job("/c/ML/l3.mp4", "video")[0], "done")
-    db.delete_file_records("/c/ML/l3.mp4")
-    _, created = db.enqueue_job("/c/ML/l3.mp4", "video")
-    assert created and _states()["/c/ML/l3.mp4"] == "queued"
+    _media(P("/c/ML/l3.mp4"))
+    db.update_job_status(db.enqueue_job(P("/c/ML/l3.mp4"), "video")[0], "done")
+    db.delete_file_records(P("/c/ML/l3.mp4"))
+    _, created = db.enqueue_job(P("/c/ML/l3.mp4"), "video")
+    assert created and _states()[P("/c/ML/l3.mp4")] == "queued"
 
 
 def test_remove_folder_spares_siblings():
-    db.enqueue_job("/c/BIO/a.mp4", "video")
-    db.enqueue_job("/c/BIO2/b.mp4", "video")
-    db.remove_workspace_folder("/c/BIO")
-    assert list(_states()) == ["/c/BIO2/b.mp4"]
+    db.enqueue_job(P("/c/BIO/a.mp4"), "video")
+    db.enqueue_job(P("/c/BIO2/b.mp4"), "video")
+    db.remove_workspace_folder(P("/c/BIO"))
+    assert list(_states()) == [P("/c/BIO2/b.mp4")]
 
 
 def test_only_known_files_are_servable():
-    db.enqueue_job("/c/ML/l1.mp4", "video")
-    assert db.is_known_path("/c/ML/l1.mp4")
+    db.enqueue_job(P("/c/ML/l1.mp4"), "video")
+    assert db.is_known_path(P("/c/ML/l1.mp4"))
     assert not db.is_known_path("/etc/passwd")
 
 
