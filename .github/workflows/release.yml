@@ -14,6 +14,8 @@ on:
       - package.json
       - requirements.txt
       - tests/**
+      - scripts/build_backend.py
+      - scripts/smoke_engine.py
 
 permissions:
   contents: write
@@ -76,6 +78,9 @@ jobs:
 
       - name: Build the engine
         run: python scripts/build_backend.py
+
+      - name: Check the built engine starts, indexes a note and finds it
+        run: python scripts/smoke_engine.py
 
       - name: Package
         env:
