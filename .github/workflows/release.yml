@@ -1,11 +1,18 @@
 # Builds the TOBU installers on every version tag (v1.2.0) and attaches them to a
-# GitHub release. Also runs by hand (Actions tab, "Run workflow") to test a build.
+# GitHub release. Also runs by hand (Actions tab, "Run workflow"), and on pull
+# requests that change packaging, to check the installers still build.
 name: Release
 
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - tobu-server.spec
+      - package.json
+      - requirements.txt
 
 permissions:
   contents: write
