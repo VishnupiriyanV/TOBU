@@ -26,7 +26,9 @@ jobs:
         include:
           - os: windows-latest
             torch: https://download.pytorch.org/whl/cpu
-            gpu_libs: nvidia-cublas-cu12 nvidia-cudnn-cu12   # GPU transcription for NVIDIA cards
+            # No NVIDIA libraries: they take the package past the 2 GB the Windows installer
+            # tool (NSIS) can hold. Transcription runs on the CPU, as on Linux.
+            gpu_libs: ""
             target: --win
           - os: macos-15            # Apple silicon
             torch: ""
