@@ -27,7 +27,7 @@ jobs:
             torch: https://download.pytorch.org/whl/cpu
             gpu_libs: nvidia-cublas-cu12 nvidia-cudnn-cu12   # GPU transcription for NVIDIA cards
             target: --win
-          - os: macos-14            # Apple silicon
+          - os: macos-15            # Apple silicon
             torch: ""
             gpu_libs: ""
             target: --mac
