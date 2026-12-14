@@ -108,11 +108,11 @@ HITS = [
     {"file_name": "Lecture 04 - Gradient Descent.mp4", "file_path": LEC, "start": 420, "end": 440, "match_kind": "shown",
      "text": "", "thumbnail": "/data/thumbnails/1_420.0.jpg", "score": 0.0175, "source_type": "video", "matched_by": ["frame"]},
     {"file_name": "exam-notes.md", "file_path": f"{ML}/exam-notes.md", "match_kind": "text",
-     "text": "Remember: stochastic gradient descent uses one example per update.", "score": 0.016, "source_type": "note", "matched_by": ["semantic"]},
+     "text": "Remember: stochastic gradient descent uses one example per update.", "score": 0.016, "source_type": "note", "matched_by": ["semantic"], "similarity": 0.58},
     {"file_name": "Office hours.m4a", "file_path": f"{ML}/Office hours.m4a", "start": 95, "end": 110, "match_kind": "text",
-     "text": "Someone asked about gradient descent with momentum.", "score": 0.0165, "source_type": "audio", "matched_by": ["semantic"]},
+     "text": "Someone asked about gradient descent with momentum.", "score": 0.0165, "source_type": "audio", "matched_by": ["semantic"], "similarity": 0.52},
     {"file_name": "Cell respiration.mp4", "file_path": f"{BIO}/Cell respiration.mp4", "start": 1220, "match_kind": "text",
-     "text": "the concentration gradient across the membrane drives ATP synthase", "score": 0.008, "source_type": "video", "matched_by": ["semantic"]}]
+     "text": "the concentration gradient across the membrane drives ATP synthase", "score": 0.008, "source_type": "video", "matched_by": ["semantic"], "similarity": 0.24}]
 
 SEGMENTS = [{"start": float(t), "end": float(t + 9), "text": f"Sentence at {t // 60} minutes {t % 60} seconds about descent."} for t in range(0, 900, 10)]
 TRANSCRIPT = {"file_path": LEC, "file_name": "Lecture 04 - Gradient Descent.mp4", "source_type": "video", "duration": 900,

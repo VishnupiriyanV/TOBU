@@ -49,19 +49,34 @@ function startBackend() {
     // Spawn the backend process
     backendProcess = spawn(command, args, { cwd, stdio: 'inherit' });
 
-    backendProcess.on('error', (err) => {
-      console.error('Failed to start backend process:', err);
-      reject(err);
-    });
-
     // Health check polling settings
     let isReady = false;
+    let failed = false;
     let attempts = 0;
-    const maxAttempts = 120; // 120 attempts * 500ms = 60 seconds
+    // A first start after installing can be slow (antivirus scans every engine file).
+    const maxAttempts = 360; // 360 attempts * 500ms = 3 minutes
+
+    const fail = (err) => {
+      if (isReady || failed) return;
+      failed = true;
+      reject(err);
+    };
+
+    backendProcess.on('error', (err) => {
+      console.error('Failed to start backend process:', err);
+      fail(err);
+    });
+
+    // An engine that exits at once may have found one already serving (left over from
+    // a crash): the next health check decides.
+    let exitCode;
+    backendProcess.on('exit', (code) => { exitCode = code; });
 
     const checkHealth = () => {
+      if (failed) return;
       attempts++;
       const req = http.get('http://127.0.0.1:8000/api/v1/health', (res) => {
+        res.resume();
         if (res.statusCode === 200) {
           isReady = true;
           resolve();
@@ -78,12 +93,13 @@ function startBackend() {
     };
 
     const retryOrFail = () => {
-      if (!isReady) {
-        if (attempts >= maxAttempts) {
-          reject(new Error('Backend health check timed out after 60 seconds.'));
-        } else {
-          setTimeout(checkHealth, 500);
-        }
+      if (isReady || failed) return;
+      if (exitCode !== undefined) {
+        fail(new Error(`The engine stopped while starting (exit code ${exitCode}).`));
+      } else if (attempts >= maxAttempts) {
+        fail(new Error('The engine did not answer within 3 minutes.'));
+      } else {
+        setTimeout(checkHealth, 500);
       }
     };
 
@@ -92,6 +108,10 @@ function startBackend() {
   });
 }
 
+let backendReady = false;
+
+// The window opens at once with a "Starting TOBU" page, so a double-click always shows
+// something; the app itself loads once the engine answers.
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1200,
@@ -105,6 +125,16 @@ function createWindow() {
     },
   });
 
+  if (backendReady) loadApp();
+  else mainWindow.loadFile(path.join(__dirname, 'starting.html'));
+
+  mainWindow.on('closed', () => {
+    mainWindow = null;
+  });
+}
+
+function loadApp() {
+  if (!mainWindow) return;
   if (isDev) {
     // Development: Load Vite dev server
     mainWindow.loadURL('http://localhost:5173');
@@ -113,10 +143,6 @@ function createWindow() {
     // Production: Load the built React app
     mainWindow.loadFile(path.join(__dirname, '..', 'client', 'dist', 'index.html'));
   }
-
-  mainWindow.on('closed', () => {
-    mainWindow = null;
-  });
 }
 
 // Native pickers: they open in front of the window on every platform,
@@ -141,24 +167,55 @@ ipcMain.handle('shell:open-external', async (_event, url) => {
   if (typeof url === 'string' && /^https?:\/\//i.test(url)) await shell.openExternal(url);
 });
 
-app.whenReady().then(async () => {
+// One TOBU at a time: a second launch (an impatient double-click) brings the first forward.
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (!mainWindow) return;
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.focus();
+  });
+}
+
+let updatesStarted = false;
+
+async function boot() {
   try {
     await startBackend();
-    createWindow();
-    startUpdates({ getWindow: () => mainWindow, beforeInstall: stopBackend });
-
-    app.on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0) {
-        createWindow();
-      }
-    });
-  } catch (error) {
-    dialog.showErrorBox('Backend Error', `Failed to start the backend server:\n\n${error.message}`);
-    if (backendProcess && !backendProcess.killed) {
-      backendProcess.kill();
+    backendReady = true;
+    loadApp();
+    if (!updatesStarted) {
+      updatesStarted = true;
+      startUpdates({ getWindow: () => mainWindow, beforeInstall: stopBackend });
     }
+  } catch (error) {
+    stopBackend();
+    const { response } = await dialog.showMessageBox(mainWindow, {
+      type: 'error',
+      title: 'TOBU could not start',
+      message: 'TOBU’s search engine did not start.',
+      detail: `${error.message}\n\nTry again. If it keeps happening, restart the computer, then reinstall TOBU if that does not help. Your library is kept either way.`,
+      buttons: ['Try again', 'Quit'],
+      defaultId: 0,
+      cancelId: 1,
+    });
+    if (response === 0) return boot();
     app.quit();
   }
+}
+
+app.whenReady().then(() => {
+  if (!gotLock) return;
+  createWindow();
+  boot();
+
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) {
+      createWindow();
+    }
+  });
 });
 
 // Stops the engine. On Windows this waits until it has exited: an update's installer

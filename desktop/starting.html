@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src file: data:">
+<title>TOBU</title>
+<style>
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: grid; place-items: center;
+    background: #eef0f3; color: #1d2330;
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main { text-align: center; max-width: 28em; padding: 2em; }
+  h1 { font-size: 1.25em; margin: 1em 0 .25em; }
+  p { margin: 0; color: #4a5263; }
+  .bar { width: 12em; height: 4px; margin: 1.5em auto 0; background: #d5d9e0; border-radius: 2px; overflow: hidden; }
+  .bar span { display: block; width: 35%; height: 100%; background: #8e1457; animation: slide 1.4s ease-in-out infinite; }
+  @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+  @media (prefers-reduced-motion: reduce) { .bar span { animation: none; width: 100%; opacity: .4; } }
+  @media (prefers-color-scheme: dark) {
+    body { background: #15181f; color: #e6e8ec; }
+    p { color: #a3aab8; }
+    .bar { background: #2b303b; }
+  }
+</style>
+</head>
+<body>
+<main role="status">
+  <img src="../client/dist/logo.svg" alt="" width="48" height="48">
+  <h1>Starting TOBU</h1>
+  <p>Getting your library ready. The first start after installing can take a minute.</p>
+  <div class="bar" aria-hidden="true"><span></span></div>
+</main>
+</body>
+</html>

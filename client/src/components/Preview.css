@@ -138,3 +138,14 @@
   overflow-wrap: anywhere;
 }
 .preview-also-shown span { font-weight: 600; color: var(--color-ink); }
+
+/* Back from a slide to the lecture (or the other way) */
+.preview-back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  margin: var(--space-md) var(--space-lg) 0;
+  font-size: var(--text-sm);
+  text-align: left;
+}
+.preview-back .material-symbols-outlined { font-size: 1.1em; }

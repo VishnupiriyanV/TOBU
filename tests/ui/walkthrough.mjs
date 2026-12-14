@@ -155,6 +155,14 @@ try {
   await page.waitForFunction(() => { const v = document.querySelector('.preview-video'); return v && v.readyState >= 1 && v.currentTime > 700; }, { timeout: 15000 });
   check('a slide link opens the lecture at that moment', true);
   await page.$eval('.preview-video', (v) => v.pause());
+  check('Back link names the slide page it came from', ((await text('.preview-back')) || '').replace(/\s+/g, ' ').includes('Week 4 slides.pdf, page 7'), await text('.preview-back'));
+  await page.click('.preview-back');
+  await page.waitForSelector('.pdf canvas', { timeout: 15000 });
+  check('Back returns to the slide page', ((await text('.pdf-nav')) || '').replace(/\s+/g, ' ').includes('Page 7 of 9') && (await count('.preview-back')) === 0);
+  await page.focus('.preview .icon-btn');
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !document.querySelector('.preview'));
+  check('Escape closes the preview', true);
   await page.click('.hits li:nth-child(2) .hit');
   await page.waitForSelector('.pdf canvas', { timeout: 15000 });
   await shot('04-preview-pdf');
@@ -175,7 +183,12 @@ try {
   await page.click('.search-type:nth-child(1)');
   await page.waitForFunction(() => document.querySelectorAll('.hit').length === 5);
   await page.select('.search-course', '/home/student/BIO101');
+  // BIO101's only hit is a loose one: say so, and show it on request
+  await page.waitForFunction(() => document.querySelector('.empty h2')?.innerText.includes('Nothing close'));
+  check('only loose matches: "Nothing close" instead of a result count', (await count('.hit')) === 0);
+  await page.click('.empty .link');
   await page.waitForFunction(() => document.querySelectorAll('.hit').length === 1);
+  check('loose matches labelled as loose', (await text('.hits-head')).includes('Loose matches'));
   check('course filter narrows to BIO101', (await text('.hit-title')) === 'Cell respiration.mp4');
   check('course filter in URL', page.url().includes('course='), page.url());
   await go('#/?q=gradient%20descent&type=pdf');
@@ -218,6 +231,20 @@ try {
 
   // status bar
   check('top bar status shows the running job', ((await text('.status')) || '').includes('Transcribing'), await text('.status'));
+
+  // The Search tab comes back to the last search; a filter searches the words in the box
+  await go('#/?q=gradient%20descent');
+  await page.waitForSelector('.hit');
+  await page.click('.topbar-nav a[href="#/library"]');
+  await page.waitForSelector('.library-head');
+  await page.click('.topbar-nav a[href^="#/?"]');
+  await page.waitForSelector('.hit');
+  check('Search tab returns to the last search', (await page.$eval('#search-q', (i) => i.value)) === 'gradient descent');
+  await clearSearch();
+  await page.type('#search-q', 'momentum');
+  await page.$$eval('.search-types .search-type', (b) => b[2].click());
+  await page.waitForFunction(() => document.querySelector('.hits-head')?.innerText.includes('momentum'));
+  check('a filter searches the words in the box, Enter or not', page.url().includes('q=momentum'), page.url());
 
   // ── S2: Library ──
   await go('#/library');

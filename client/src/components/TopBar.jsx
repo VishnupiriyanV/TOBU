@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
+import { getLastSearch, onLastSearch } from '../lib/lastSearch';
 import StatusBar from './StatusBar';
 import './TopBar.css';
 
@@ -8,6 +10,9 @@ const NAV = [
 ];
 
 export default function TopBar({ library }) {
+  const [lastSearch, setLast] = useState(getLastSearch());
+  useEffect(() => onLastSearch(setLast), []);
+  const href = (to) => (to === '/' && lastSearch ? `/?${lastSearch}` : to);
   return (
     <header className="topbar">
       <NavLink to="/" className="topbar-mark" aria-label="TOBU, search">
@@ -18,7 +23,7 @@ export default function TopBar({ library }) {
         {NAV.map(({ to, label }) => (
           <NavLink
             key={to}
-            to={to}
+            to={href(to)}
             end={to === '/'}
             className={({ isActive }) => `topbar-link ${isActive ? 'topbar-link--active' : ''}`}
           >

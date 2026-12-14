@@ -4,6 +4,7 @@ import { API_BASE, searchHybrid, searchImage, searchTimeline } from '../api';
 import { TYPE_META, typeOf, baseName, folderName, formatTimestamp, isTimed } from '../lib/format';
 import Preview from '../components/Preview';
 import Timeline from '../components/Timeline';
+import { setLastSearch } from '../lib/lastSearch';
 import './SearchPage.css';
 
 const TYPE_FILTERS = [
@@ -14,8 +15,15 @@ const TYPE_FILTERS = [
 ];
 const typesFor = (v) => TYPE_FILTERS.find((f) => f.value === v)?.types || null;
 
-// RRF scores below this only appeared low in one ranking: shown on request.
-const STRONG_MATCH = 0.01;
+// A passage is a close match when its words were found (spoken or on screen), or its
+// meaning is near the question. Fused (RRF) scores can't tell: the best of nothing still
+// ranks first. Measured on a real library: on-topic questions score 0.45 to 0.82 similarity,
+// off-topic 0.22 to 0.31. Frame matches (pictures) can't be judged alone: a right frame and
+// a random one score alike, so they count only alongside close text.
+const CLOSE_MEANING = 0.38;
+const wordsFound = (r) => r.keyword_rank != null || r.matched_by?.some((m) => m === 'keyword' || m === 'screen');
+const closeText = (r) => wordsFound(r) || (r.matched_by?.includes('semantic') && (r.similarity ?? 0) >= CLOSE_MEANING);
+const isFrameOnly = (r) => r.matched_by?.length === 1 && r.matched_by[0] === 'frame';
 
 const EXAMPLES = [
   'where was backpropagation explained?',
@@ -56,6 +64,7 @@ export default function SearchPage() {
   const [timeline, setTimeline] = useState(null);
   const [imageQuery, setImageQuery] = useState(null);
   const [opened, setOpened] = useState(null);
+  const [trail, setTrail] = useState([]); // previews to go back to, newest last
   const inputRef = useRef(null);
   const fileRef = useRef(null);
   const searchId = useRef(0);
@@ -94,6 +103,7 @@ export default function SearchPage() {
     setError(null);
     setSelected(null);
     setOpened(null);
+    setTrail([]);
     setShowWeak(false);
     setImageQuery(null);
     try {
@@ -113,6 +123,7 @@ export default function SearchPage() {
       if (c) next.course = c;
       if (v === 'timeline') next.view = 'timeline';
       setParams(next, { replace: true });
+      setLastSearch(new URLSearchParams(next).toString());
     } catch (err) {
       if (id !== searchId.current) return;
       setResults(null);
@@ -126,9 +137,11 @@ export default function SearchPage() {
     }
   };
 
-  const pickType = (t) => { setType(t); if (lastQuery) runSearch(lastQuery, t, course); };
-  const pickCourse = (c) => { setCourse(c); if (lastQuery) runSearch(lastQuery, type, c); };
-  const pickView = (v) => { setView(v); if (lastQuery) runSearch(lastQuery, type, course, v); };
+  // A filter applies to what is in the box now, even if Enter wasn't pressed
+  const typedQuery = () => query.trim() || lastQuery;
+  const pickType = (t) => { setType(t); if (typedQuery()) runSearch(typedQuery(), t, course); };
+  const pickCourse = (c) => { setCourse(c); if (typedQuery()) runSearch(typedQuery(), type, c); };
+  const pickView = (v) => { setView(v); if (typedQuery()) runSearch(typedQuery(), type, course, v); };
   const tryExample = (q) => { setQuery(q); runSearch(q); };
 
   // Search with a picture: a screenshot, a textbook figure, a photo of the board
@@ -139,6 +152,7 @@ export default function SearchPage() {
     setError(null);
     setSelected(null);
     setOpened(null);
+    setTrail([]);
     setShowWeak(false);
     setTimeline(null);
     try {
@@ -164,14 +178,14 @@ export default function SearchPage() {
   const { strong, weak } = useMemo(() => {
     const all = results || [];
     if (imageQuery) return { strong: all, weak: [] };
-    return {
-      strong: all.filter((r) => r.score >= STRONG_MATCH),
-      weak: all.filter((r) => r.score < STRONG_MATCH),
-    };
+    const anyClose = all.some(closeText);
+    const close = (r) => closeText(r) || (anyClose && isFrameOnly(r));
+    return { strong: all.filter(close), weak: all.filter((r) => !close(r)) };
   }, [results, imageQuery]);
-  const shown = showWeak || strong.length === 0 ? [...strong, ...weak] : strong;
+  const shown = showWeak ? [...strong, ...weak] : strong;
   const libraryEmpty = folders && stats.total === 0;
-  const count = strong.length || (results?.length ?? 0);
+  const count = showWeak ? shown.length : strong.length;
+  const onlyLoose = Boolean(results?.length) && strong.length === 0;
 
   // Arrow keys move through results
   const onListKey = (e) => {
@@ -187,7 +201,24 @@ export default function SearchPage() {
   };
 
   const current = opened || (selected != null ? shown[selected] : null);
-  const select = (i) => { setOpened(null); setSelected(i); };
+  const select = (i) => { setOpened(null); setTrail([]); setSelected(i); };
+  const closePreview = () => { setOpened(null); setTrail([]); setSelected(null); };
+  // From a lecture to the slide on screen (or back): remember where we were
+  const openFrom = (next, from) => { if (from) setTrail((t) => [...t, from]); setOpened(next); };
+  const goBack = () => { setOpened(trail[trail.length - 1]); setTrail((t) => t.slice(0, -1)); };
+
+  // Escape closes the preview (in the search box it first clears the text, as usual)
+  useEffect(() => {
+    if (!current) return undefined;
+    const onKey = (e) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (e.target === inputRef.current && inputRef.current.value) return;
+      if (e.target.closest?.('select')) return;
+      if (trail.length) goBack(); else closePreview();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
 
   return (
     <div className="search">
@@ -304,7 +335,7 @@ export default function SearchPage() {
             <Timeline
               files={timeline}
               query={lastQuery}
-              onOpen={(hit) => setOpened(hit)}
+              onOpen={(hit) => { setTrail([]); setOpened(hit); }}
               openKey={opened ? `${opened.file_path}-${opened.start}` : null}
             />
           )}
@@ -323,12 +354,22 @@ export default function SearchPage() {
             </div>
           )}
 
-          {results && results.length > 0 && (
+          {onlyLoose && !showWeak && (
+            <div className="empty">
+              <h2>Nothing close to “{lastQuery}”</h2>
+              <p>Your library doesn’t seem to cover this. Try other words, or clear the filters.{stats.pending.length ? ' Some files are still being indexed.' : ''}</p>
+              <button type="button" className="link" onClick={() => setShowWeak(true)}>
+                Show the {weak.length} nearest passage{weak.length === 1 ? '' : 's'} anyway
+              </button>
+            </div>
+          )}
+
+          {results && results.length > 0 && (!onlyLoose || showWeak) && (
             <>
               <div className="hits-head">
                 <span>Where</span>
                 <span>
-                  <span className="num">{count}</span> result{count === 1 ? '' : 's'}
+                  {onlyLoose ? 'Loose matches' : <><span className="num">{count}</span> result{count === 1 ? '' : 's'}</>}
                   {imageQuery ? ` like ${imageQuery}` : ` for “${lastQuery}”`}
                 </span>
               </div>
@@ -342,7 +383,7 @@ export default function SearchPage() {
                         type="button"
                         role="option"
                         aria-selected={!opened && selected === i}
-                        className={`hit ${!imageQuery && item.score < STRONG_MATCH ? 'hit--weak' : ''}`}
+                        className={`hit ${!imageQuery && weak.includes(item) ? 'hit--weak' : ''}`}
                         onClick={() => select(i)}
                       >
                         <span className="hit-where"><Locator item={item} /></span>
@@ -377,10 +418,12 @@ export default function SearchPage() {
       <aside className="search-sheet" aria-label="Preview">
         {current ? (
           <Preview
-            key={`${current.file_path}-${current.start}`}
+            key={`${current.file_path}-${current.start}-${current.resume_at ?? ''}`}
             item={current}
-            onClose={() => { setOpened(null); setSelected(null); }}
-            onOpen={(next) => setOpened(next)}
+            back={trail[trail.length - 1] || null}
+            onBack={goBack}
+            onClose={closePreview}
+            onOpen={openFrom}
           />
         ) : (
           <div className="sheet-idle">

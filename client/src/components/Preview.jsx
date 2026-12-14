@@ -31,7 +31,7 @@ function atMoment(url, seconds) {
 
 // Right-hand pane for one result: the lecture at the right moment, or the right slide,
 // with what links them: the slide on screen now, or the lectures that showed this slide.
-export default function Preview({ item, onClose, onOpen }) {
+export default function Preview({ item, back, onBack, onClose, onOpen }) {
   const t = typeOf(item);
   const meta = TYPE_META[t];
   const timed = isTimed(t);
@@ -57,6 +57,11 @@ export default function Preview({ item, onClose, onOpen }) {
   const loc = locationLabel(item);
   const start = item.start != null ? Number(item.start) : null;
   const shown = item.match_kind === 'shown';
+  // Where "Back" should return to: this lecture at the moment playing now, or this page
+  const here = () => (timed
+    ? { ...item, resume_at: playerRef.current?.currentTime ?? time ?? start }
+    : t === 'pdf' ? { ...item, start: page } : item);
+  const openNext = (next) => onOpen?.(next, here());
 
   useEffect(() => {
     let alive = true;
@@ -94,6 +99,14 @@ export default function Preview({ item, onClose, onOpen }) {
 
   return (
     <div className="preview">
+      {back && (
+        <button type="button" className="link preview-back" onClick={onBack}>
+          <span className="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+          Back to {back.file_name || baseName(back.file_path)}
+          {isTimed(typeOf(back)) && back.resume_at != null && <> at <span className="num">{formatTimestamp(back.resume_at)}</span></>}
+          {typeOf(back) === 'pdf' && back.start != null && <>, page <span className="num">{back.start}</span></>}
+        </button>
+      )}
       <header className="preview-head">
         <div className="preview-title">
           <h2>{item.file_name || baseName(item.file_path)}</h2>
@@ -121,14 +134,14 @@ export default function Preview({ item, onClose, onOpen }) {
               src={url}
               controls
               preload="metadata"
-              onLoadedMetadata={(e) => { if (start != null) e.currentTarget.currentTime = start; }}
+              onLoadedMetadata={(e) => { const at = item.resume_at ?? start; if (at != null) e.currentTarget.currentTime = at; }}
               onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
             />
             {slideNow && (
               <button
                 type="button"
                 className="preview-slide-now"
-                onClick={() => onOpen?.({ file_path: slideNow.pdf_path, file_name: slideNow.file_name, start: slideNow.page, source_type: 'pdf' })}
+                onClick={() => openNext({ file_path: slideNow.pdf_path, file_name: slideNow.file_name, start: slideNow.page, source_type: 'pdf' })}
               >
                 <span className="material-symbols-outlined" aria-hidden="true">slideshow</span>
                 <span>On screen: <span className="preview-slide-name">{slideNow.file_name}</span>, page <span className="num">{slideNow.page}</span></span>
@@ -165,7 +178,7 @@ export default function Preview({ item, onClose, onOpen }) {
             <ul>
               {discussed.map((m) => (
                 <li key={`${m.video_path}-${m.start}`}>
-                  <button type="button" className="link" onClick={() => onOpen?.({ file_path: m.video_path, file_name: m.file_name, start: m.start, source_type: 'video' })}>
+                  <button type="button" className="link" onClick={() => openNext({ file_path: m.video_path, file_name: m.file_name, start: m.start, source_type: 'video' })}>
                     <span className="num">{formatTimestamp(m.start)}</span> in {m.file_name}
                   </button>
                 </li>
