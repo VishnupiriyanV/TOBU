@@ -1,13 +1,10 @@
-/* Hallmark · shape: app screen · genre: editorial · theme: Almanac (deal 3/3, seed students-search-their-lecture-4274·856c9e2b·2026-12-09·r0) · redesign: full
- * nav: top bar, wordmark and two tabs, live index status at the right · signature: the locator column, every hit led by where it is (12:31, p. 7) · states: idle, loading, empty, error, full
- * axes: mid/grotesk-sans/chromatic-magenta · posture: restrained · contrast: pass · v2.0.0 */
-/* Hallmark · waive 28b · not the LCP, the lecture video mounts only after a result is picked · the backend has no poster endpoint for a lecture, and preload metadata paints the frame at the matched timestamp */
+/* The preview sheet: a lecture at the matched moment, or the matched slide page. */
 .preview {
   display: flex;
   flex-direction: column;
   height: 100%;
   min-height: 0;
-  border-top: var(--rule-bar) solid var(--color-ink);
+  animation: slide-in var(--dur-long) var(--ease-out) both;
 }
 
 .preview-head {
@@ -34,7 +31,8 @@
 .preview-video {
   width: 100%;
   aspect-ratio: 16 / 9;
-  background: var(--color-ink);
+  background: oklch(12% 0.01 265);
+  border-radius: var(--radius-card);
 }
 
 .preview-passage { display: flex; flex-direction: column; gap: var(--space-xs); }
@@ -52,25 +50,29 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2xs);
-  padding: 0;
+  min-height: 30px;
+  padding: 0 var(--space-sm) 0 var(--space-xs);
   border: 0;
-  background: none;
-  color: var(--color-ink);
-  font: 500 var(--text-sm)/1 var(--font-display);
-  text-decoration: underline;
-  text-decoration-color: var(--color-accent);
-  text-underline-offset: 0.2em;
+  border-radius: 999px;
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  font: 600 var(--text-sm)/1 var(--font-display);
   cursor: pointer;
+  transition: background-color var(--dur-short) var(--ease-out), transform var(--dur-micro) var(--ease-out);
 }
-.preview-time:hover { text-decoration-thickness: 2px; }
+.preview-time:hover { background: color-mix(in oklab, var(--color-accent) 22%, var(--color-sheet)); }
+.preview-time:active { transform: scale(0.97); }
 .preview-time:active { color: var(--color-accent-2); }
 .preview-time:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .preview-time .material-symbols-outlined { color: var(--color-accent); font-size: var(--text-lg); }
 
 .preview-passage blockquote {
   margin: 0;
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-control);
+  background: var(--color-accent-soft);
   color: var(--color-ink);
-  font: 400 var(--text-lg)/1.55 var(--font-body);
+  font: 400 var(--text-lg)/1.55 var(--font-reading);
   font-variation-settings: 'opsz' 24;
   max-width: 60ch;
   white-space: pre-wrap;
@@ -80,7 +82,8 @@
 
 /* PDF */
 .pdf { display: flex; flex-direction: column; gap: var(--space-xs); }
-.pdf-box { display: flex; justify-content: center; min-height: 200px; outline: var(--rule-hair) solid var(--color-rule-2); outline-offset: -1px; background: var(--color-paper); }
+.pdf-box { display: flex; justify-content: center; min-height: 200px; border: var(--rule-hair) solid var(--color-rule-2); border-radius: var(--radius-card); overflow: hidden; background: var(--color-paper-2); }
+.pdf-box canvas { animation: fade var(--dur-short) var(--ease-out) both; }
 .pdf-msg { padding: var(--space-lg); color: var(--color-muted); font-size: var(--text-sm); }
 .pdf-nav { display: flex; align-items: center; justify-content: center; gap: var(--space-xs); color: var(--color-muted); font-size: var(--text-sm); }
 
@@ -119,7 +122,7 @@
 .preview-slide-now .material-symbols-outlined { color: var(--color-accent); font-size: var(--text-lg); }
 
 .preview-passage blockquote.is-screen { font-size: var(--text-md); color: var(--color-ink-2); }
-.preview-frame { width: 100%; max-width: 480px; aspect-ratio: 16 / 9; object-fit: contain; background: var(--color-ink); }
+.preview-frame { width: 100%; max-width: 480px; aspect-ratio: 16 / 9; object-fit: contain; background: oklch(12% 0.01 265); border-radius: var(--radius-control); }
 
 .preview-links { display: flex; flex-direction: column; gap: var(--space-xs); }
 .preview-links h3 {

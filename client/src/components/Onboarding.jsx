@@ -4,6 +4,7 @@ import {
 } from '../api';
 import { formatBytes } from '../lib/format';
 import useDropFolder from '../lib/useDropFolder';
+import Mascot from './Mascot';
 import './Onboarding.css';
 
 const NOTES = {
@@ -74,6 +75,7 @@ export default function Onboarding({ onComplete }) {
 
         {step === 1 && (
           <>
+            <Mascot size="lg" mood="wave" className="onb-mascot" />
             <h1>Find anything your lecturer said</h1>
             <p>TOBU turns your lecture recordings, slides and notes into one searchable library. Ask a question and jump straight to the moment in the video or the page in the slides.</p>
             <ul className="onb-points">
@@ -105,8 +107,8 @@ export default function Onboarding({ onComplete }) {
                       : downloading ? 'Waiting' : <span className="num">{formatBytes(m.total)}</span>}
                   </span>
                   {status?.current === key && (
-                    <span className="onb-track" aria-hidden="true">
-                      <span style={{ transform: `scaleX(${m.total ? m.bytes / m.total : 0})` }} />
+                    <span className="tail-track onb-track" aria-hidden="true">
+                      <span className="tail" style={{ width: `${Math.max(2, (m.total ? m.bytes / m.total : 0) * 100)}%` }} />
                     </span>
                   )}
                 </li>

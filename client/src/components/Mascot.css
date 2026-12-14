@@ -1,0 +1,22 @@
+.mascot {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  animation: mascot-in var(--dur-long) var(--ease-spring) both;
+}
+/* The drawing stands on its own: no backing disc, no shadow */
+.mascot img { width: 100%; height: auto; user-select: none; }
+.mascot--sm { width: 40px; height: 40px; }
+.mascot--md { width: 72px; height: 72px; }
+.mascot--lg { width: 112px; height: 112px; }
+
+/* Arrives with a small bounce; waves on a welcome; peeks while the preview is empty */
+@keyframes mascot-in { from { opacity: 0; transform: translateY(8px) scale(0.85); } to { opacity: 1; transform: none; } }
+.mascot--wave img { transform-origin: 50% 90%; animation: mascot-wave 1.6s var(--ease-in-out) 0.4s 2; }
+@keyframes mascot-wave { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-10deg); } 40% { transform: rotate(8deg); } 60% { transform: rotate(-6deg); } 80% { transform: rotate(3deg); } }
+.mascot--peek img { animation: mascot-bob 4s var(--ease-in-out) infinite; }
+@keyframes mascot-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .mascot, .mascot img { animation: none !important; }
+}

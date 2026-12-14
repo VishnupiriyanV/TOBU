@@ -6,6 +6,7 @@ import LibraryPage from './pages/LibraryPage';
 import SettingsPage from './pages/SettingsPage';
 import Onboarding from './components/Onboarding';
 import { API_BASE } from './api';
+import { applyAppearance, followSystemTheme, loadAppearance } from './lib/appearance';
 
 class ErrorBoundary extends Component {
   state = { error: null };
@@ -29,6 +30,11 @@ export default function App() {
   const [onboarding, setOnboarding] = useState(null); // null = still checking
 
   useEffect(() => {
+    applyAppearance(loadAppearance());
+    return followSystemTheme();
+  }, []);
+
+  useEffect(() => {
     fetch(`${API_BASE}/system/onboarding-status`)
       .then((r) => r.json())
       .then((d) => setOnboarding(d.ok ? !d.data.completed : false))
@@ -42,7 +48,7 @@ export default function App() {
       {onboarding && <Onboarding onComplete={() => setOnboarding(false)} />}
       <ErrorBoundary>
         <Routes>
-          <Route element={<Layout />}>
+          <Route element={<Layout tourAllowed={!onboarding} />}>
             <Route path="/" element={<SearchPage />} />
             <Route path="/library" element={<LibraryPage />} />
             <Route path="/settings" element={<SettingsPage />} />

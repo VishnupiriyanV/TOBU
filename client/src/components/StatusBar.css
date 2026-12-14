@@ -1,25 +1,35 @@
 .status {
   margin-left: auto;
+  align-self: center;
   min-width: 0;
   display: flex;
   align-items: center;
   gap: var(--space-sm);
-  color: var(--color-muted);
+  padding: 6px var(--space-sm);
+  border-radius: 999px;
+  background: var(--color-shell-2);
+  transition: background-color var(--dur-short) var(--ease-out);
+  color: var(--color-shell-muted);
   font-size: var(--text-sm);
 }
 .status-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 44ch; }
-.status--error .status-text { color: var(--color-error); }
-.status-failed { color: var(--color-error); white-space: nowrap; }
-.status-more { color: var(--color-muted); font-size: var(--text-xs); }
+.status--error .status-text { color: oklch(80% 0.12 30); }
+.status-failed { color: oklch(80% 0.12 30); white-space: nowrap; }
+.status-more { color: var(--color-shell-muted); font-size: var(--text-xs); }
 
-.status-progress { display: flex; align-items: center; gap: var(--space-xs); font-size: var(--text-xs); color: var(--color-ink); }
-.status-track { display: block; width: 64px; height: 2px; background: var(--color-paper-3); overflow: hidden; }
-.status-track span {
-  display: block;
-  height: 100%;
-  background: var(--color-accent);
-  transform-origin: left;
-  transition: transform var(--dur-long) var(--ease-out);
-}
-a.status-failed { text-decoration: underline; text-underline-offset: 2px; }
+.status-progress { display: flex; align-items: center; gap: var(--space-xs); font-size: var(--text-xs); color: var(--color-shell-ink); }
+.status-track { width: 72px; background: oklch(100% 0 0 / 0.12); }
+a.status-failed { color: oklch(80% 0.12 30); text-decoration: underline; text-underline-offset: 2px; }
 a.status-failed:hover { text-decoration-thickness: 2px; }
+.status-text::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: oklch(76% 0.14 138);
+  vertical-align: 1px;
+}
+.status--error .status-text::before { background: oklch(68% 0.2 28); }
+.status:has(.status-progress) .status-text::before { background: var(--tail-rust); animation: rec-pulse 1.6s ease-in-out infinite; }

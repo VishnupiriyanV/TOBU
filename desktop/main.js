@@ -1,4 +1,5 @@
-const { app, BrowserWindow, dialog, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } = require('electron');
+const fs = require('fs');
 const path = require('path');
 const { spawn, spawnSync } = require('child_process');
 const { startUpdates } = require('./updates');
@@ -110,6 +111,25 @@ function startBackend() {
 
 let backendReady = false;
 
+// The theme picked in Settings, remembered here too so the next start-up page and the
+// window background match it before the app has loaded.
+const THEMES = ['system', 'light', 'dark'];
+const themeFile = () => path.join(app.getPath('userData'), 'appearance.json');
+function loadTheme() {
+  try {
+    const t = JSON.parse(fs.readFileSync(themeFile(), 'utf8')).theme;
+    if (THEMES.includes(t)) nativeTheme.themeSource = t;
+  } catch { /* first start: follow the system */ }
+}
+const windowBackground = () => (nativeTheme.shouldUseDarkColors ? '#14161c' : '#f9fafc');
+
+ipcMain.on('appearance:theme', (_event, theme) => {
+  if (!THEMES.includes(theme) || nativeTheme.themeSource === theme) return;
+  nativeTheme.themeSource = theme;
+  try { fs.writeFileSync(themeFile(), JSON.stringify({ theme })); } catch { /* not fatal */ }
+  mainWindow?.setBackgroundColor(windowBackground());
+});
+
 // The window opens at once with a "Starting TOBU" page, so a double-click always shows
 // something; the app itself loads once the engine answers.
 function createWindow() {
@@ -118,6 +138,7 @@ function createWindow() {
     height: 800,
     icon: path.join(__dirname, '..', 'build', 'icon.ico'),
     autoHideMenuBar: true,
+    backgroundColor: windowBackground(),
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
@@ -208,6 +229,7 @@ async function boot() {
 
 app.whenReady().then(() => {
   if (!gotLock) return;
+  loadTheme();
   createWindow();
   boot();
 

@@ -1,7 +1,4 @@
-/* Hallmark · shape: app screen · genre: editorial · theme: Almanac (deal 3/3, seed students-search-their-lecture-4274·856c9e2b·2026-12-09·r0) · redesign: full
- * nav: top bar, wordmark and two tabs, live index status at the right · signature: the locator column, every hit led by where it is (12:31, p. 7) · states: idle, loading, empty, error, full
- * axes: mid/grotesk-sans/chromatic-magenta · posture: restrained · contrast: pass · v2.0.0 */
-/* Hallmark · waive 39b · button.ts-line is one transcript line, a full-width seek target · a line holds its timestamp and its sentence, and the whole line jumps the player */
+/* Transcript: the whole lecture as text, following the player. */
 .ts { display: flex; flex-direction: column; gap: var(--space-sm); }
 .ts-head {
   display: flex;
@@ -28,21 +25,23 @@
   min-height: 32px;
   padding: var(--space-2xs) var(--space-xs);
   border: 0;
+  border-radius: 6px;
   background: none;
   color: var(--color-ink-2);
-  font: 400 var(--text-sm)/1.5 var(--font-body);
+  font: 400 var(--text-sm)/1.5 var(--font-reading);
   text-align: left;
   cursor: pointer;
   transition: background-color var(--dur-micro) var(--ease-out);
 }
 .ts-chapters button { color: var(--color-ink); font-family: var(--font-display); font-weight: 500; }
 .ts-chapters .num, .ts-line .num { color: var(--color-muted); }
-.ts-chapters button:hover, .ts-line:hover { background: var(--color-paper); }
+.ts-chapters button:hover, .ts-line:hover { background: var(--color-paper-2); }
 .ts-chapters button:active, .ts-line:active { color: var(--color-accent-2); }
 .ts-chapters button:focus-visible, .ts-line:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
-.ts-line[aria-current="true"] { background: var(--color-paper); color: var(--color-ink); box-shadow: inset 2px 0 0 var(--color-accent); }
+.ts-line[aria-current="true"] { background: var(--color-accent-soft); color: var(--color-ink); transition: background-color var(--dur-long) var(--ease-out); }
+.ts-line[aria-current="true"] .num { color: var(--color-accent); font-weight: 500; }
 
-.ts-lines { max-height: 50vh; overflow-y: auto; border-top: var(--rule-hair) solid var(--color-rule); }
+.ts-lines { max-height: 50vh; overflow-y: auto; scroll-behavior: smooth; border-top: var(--rule-hair) solid var(--color-rule); }
 .ts-chapter {
   margin: var(--space-sm) 0 var(--space-2xs);
   padding-left: var(--space-xs);

@@ -4,6 +4,7 @@ import { API_BASE, searchHybrid, searchImage, searchTimeline } from '../api';
 import { TYPE_META, typeOf, baseName, folderName, formatTimestamp, isTimed } from '../lib/format';
 import Preview from '../components/Preview';
 import Timeline from '../components/Timeline';
+import Mascot from '../components/Mascot';
 import { setLastSearch } from '../lib/lastSearch';
 import './SearchPage.css';
 
@@ -434,12 +435,12 @@ export default function SearchPage() {
                   {imageQuery ? ` like ${imageQuery}` : ` for “${lastQuery}”`}
                 </span>
               </div>
-              <ul className="hits" role="listbox" aria-label="Results">
+              <ul className="hits stagger" role="listbox" aria-label="Results" key={`${lastQuery}|${imageQuery}|${type}|${course}`}>
                 {shown.map((item, i) => {
                   const t = typeOf(item);
                   const course = folderName(item.file_path);
                   return (
-                    <li key={`${item.file_path}-${item.start}-${i}`}>
+                    <li key={`${item.file_path}-${item.start}-${i}`} style={{ '--i': i }}>
                       <button
                         type="button"
                         role="option"
@@ -489,6 +490,8 @@ export default function SearchPage() {
           />
         ) : (
           <div className="sheet-idle">
+            {/* One panda per screen: on Search it lives here */}
+            <Mascot size="lg" mood="peek" />
             <p>Pick a result. Lectures play from the matched moment; slides open on the matched page. You can also paste a screenshot into the search box.</p>
           </div>
         )}

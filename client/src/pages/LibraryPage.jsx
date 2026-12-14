@@ -8,6 +8,7 @@ import { TYPE_META, typeOf, formatDuration, stageLabel, timeLeft, isTimed } from
 import { droppedPath } from '../lib/useDropFolder';
 import { AddFromLink, Recorder } from '../components/LibraryTools';
 import { useRecording } from '../lib/useRecording';
+import Mascot from '../components/Mascot';
 import './LibraryPage.css';
 
 function FileState({ file, onRetry }) {
@@ -19,8 +20,8 @@ function FileState({ file, onRetry }) {
       return (
         <span className="state-busy-cell">
           <span className="state state--busy">
-            <span className="state-track" aria-hidden="true">
-              <span style={{ transform: `scaleX(${file.progress || 0})` }} />
+            <span className="tail-track state-track" aria-hidden="true">
+              <span className="tail" style={{ width: `${Math.max(4, (file.progress || 0) * 100)}%` }} />
             </span>
             <span>{stageLabel(file.stage)}</span>
             <span className="num">{Math.round((file.progress || 0) * 100)}%</span>
@@ -192,6 +193,7 @@ export default function LibraryPage() {
 
       {folders && folders.length === 0 && !offline && (
         <div className="empty">
+          <Mascot size="md" mood="wave" />
           <h2>No courses yet</h2>
           <p>Add a folder with your lecture recordings (.mp4, .mov, .mp3, .m4a), slides (.pdf) and notes (.md, .txt), or drop one onto this page. TOBU transcribes and indexes them on this computer. Nothing is uploaded.</p>
           <button type="button" className="btn btn--primary" onClick={addFolder} disabled={busy}>

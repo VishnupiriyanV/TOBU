@@ -1,29 +1,30 @@
-/* Hallmark · shape: app screen · genre: editorial · theme: Almanac (deal 3/3, seed students-search-their-lecture-4274·856c9e2b·2026-12-09·r0) · redesign: full
- * nav: top bar, wordmark and two tabs, live index status at the right · signature: the locator column, every hit led by where it is (12:31, p. 7) · states: idle, loading, empty, error, full
- * axes: mid/grotesk-sans/chromatic-magenta · posture: restrained · contrast: pass · v2.0.0 */
+/* Library tools: add from a link, record, settings cards. */
 .lt-panel {
   display: flex;
   flex-direction: column;
   gap: var(--space-xs);
   padding: var(--space-md);
-  border-top: var(--rule-bar) solid var(--color-ink);
+  border: var(--rule-hair) solid var(--color-rule);
+  border-radius: var(--radius-card);
   background: var(--color-sheet);
+  animation: pop var(--dur-short) var(--ease-out) both;
 }
 .lt-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); }
 .lt-input,
 .lt-course {
   height: 40px;
   padding: 0 var(--space-sm);
-  border: var(--rule-hair) solid var(--color-muted);
-  border-radius: var(--radius-pill);
-  background: var(--color-paper);
+  border: var(--rule-hair) solid var(--color-rule-2);
+  border-radius: var(--radius-control);
+  background: var(--color-sheet);
   color: var(--color-ink);
   font: 400 var(--text-sm)/1 var(--font-body);
+  transition: border-color var(--dur-short) var(--ease-out), box-shadow var(--dur-short) var(--ease-out);
 }
 .lt-input { flex: 1 1 22rem; min-width: 0; }
 .lt-course { flex: 0 1 14rem; cursor: pointer; }
-.lt-input:hover, .lt-course:hover { border-color: var(--color-ink-2); }
-.lt-input:focus-visible, .lt-course:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+.lt-input:hover, .lt-course:hover { border-color: var(--color-muted); }
+.lt-input:focus, .lt-course:focus-visible { outline: none; border-color: var(--color-accent); box-shadow: 0 0 0 4px color-mix(in oklab, var(--color-accent) 18%, transparent); }
 .lt-row .btn { min-height: 40px; }
 .lt-note { color: var(--color-muted); font-size: var(--text-sm); max-width: 70ch; }
 
@@ -40,7 +41,16 @@
 }
 .lt-dl-name { min-width: 0; color: var(--color-ink); overflow-wrap: anywhere; }
 
-.lt-setting { display: flex; flex-direction: column; gap: var(--space-xs); padding-top: var(--space-lg); border-top: var(--rule-hair) solid var(--color-rule); }
+.lt-setting {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: var(--space-lg);
+  border: var(--rule-hair) solid var(--color-rule);
+  border-radius: var(--radius-card);
+  background: var(--color-sheet);
+  animation: rise var(--dur-long) var(--ease-out) both;
+}
 .lt-setting h2 { font-size: var(--text-lg); color: var(--color-ink); }
 .lt-setting .lt-note + h2 { margin-top: var(--space-md); }
 .lt-choices { display: flex; flex-direction: column; gap: var(--space-2xs); }

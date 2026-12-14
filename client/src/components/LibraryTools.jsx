@@ -75,7 +75,7 @@ export function AddFromLink({ folders, onDone, onClose }) {
               <span className="lt-dl-name">{d.title || d.url}</span>
               {d.state === 'downloading' && (
                 <span className="state state--busy">
-                  <span className="state-track" aria-hidden="true"><span style={{ transform: `scaleX(${d.progress || 0})` }} /></span>
+                  <span className="tail-track state-track" aria-hidden="true"><span className="tail" style={{ width: `${Math.max(4, (d.progress || 0) * 100)}%` }} /></span>
                   <span>Downloading</span>
                   <span className="num">{Math.round((d.progress || 0) * 100)}%</span>
                 </span>

@@ -17,6 +17,8 @@ contextBridge.exposeInMainWorld('electron', {
   pickFolder: () => ipcRenderer.invoke('dialog:pick-folder'),
   pickFiles: () => ipcRenderer.invoke('dialog:pick-files'),
   openExternal: (url) => ipcRenderer.invoke('shell:open-external', url),
+  // The chosen theme (system, light, dark): window frame, native dialogs, start-up page
+  setTheme: (theme) => ipcRenderer.send('appearance:theme', theme),
   // Where a dragged-in file or folder lives on disk (File.path is gone in newer Electron).
   pathForFile: (file) => (webUtils?.getPathForFile ? webUtils.getPathForFile(file) : file.path || ''),
 
