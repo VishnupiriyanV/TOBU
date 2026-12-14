@@ -43,6 +43,11 @@ const browser = await puppeteer.launch({ executablePath: CHROME, headless: true,
 const ctx = browser.defaultBrowserContext();
 await ctx.overridePermissions('http://localhost:5173', ['clipboard-read', 'clipboard-write', 'clipboard-sanitized-write']);
 const page = await browser.newPage();
+// The first-run tour is checked in its own section (S7); elsewhere it has been seen.
+// A sessionStorage key lets S7 clear it once without the next reload putting it back.
+await page.evaluateOnNewDocument(() => {
+  if (!sessionStorage.getItem('tour-test')) localStorage.setItem('tobu.tour', 'done');
+});
 await page.setViewport({ width: 1440, height: 900 });
 const consoleErrors = [];
 page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
@@ -301,9 +306,9 @@ try {
   // search language
   writeFileSync(REQLOG, '');
   await page.click('.lt-choice input[value="multilingual"]');
-  await page.waitForFunction(() => document.querySelector('.lt-setting')?.innerText.includes('Switching'), { timeout: 5000 }).catch(() => {});
+  await page.waitForFunction(() => document.querySelector('[aria-labelledby="lt-speech"]')?.innerText.includes('Switching'), { timeout: 5000 }).catch(() => {});
   check('search language choice saved', reqs().includes('"search_language": "multilingual"'), reqs().split('\n').filter((l) => l.includes('settings')).join(' '));
-  check('language switch says search keeps working', (await text('.lt-setting')).includes('Search keeps working'));
+  check('language switch says search keeps working', (await text('[aria-labelledby="lt-speech"]')).includes('Search keeps working'));
   await page.click('.lt-choice input[value="english"]');
   await sleep(300);
   await page.click('.topbar-nav a[href="#/library"]');
@@ -453,6 +458,43 @@ try {
   await shot('14-phone-preview');
   await page.click('.preview-head .icon-btn');
   check('phone: close returns to results', await page.$eval('.search-sheet', (e) => getComputedStyle(e).display === 'none'));
+
+  // ── S7: first-run tour and appearance ──
+  await page.setViewport({ width: 1440, height: 900 });
+  await page.evaluate(() => { sessionStorage.setItem('tour-test', '1'); localStorage.removeItem('tobu.tour'); });
+  await go('#/');
+  await page.waitForSelector('.tour-card', { timeout: 8000 });
+  check('tour starts on first run once files are ready', ((await text('#tour-title')) || '').includes('Ask in your own words'));
+  const spotOnSearch = await page.waitForFunction(() => {
+    const spot = document.querySelector('.tour-spot')?.getBoundingClientRect();
+    const box = document.querySelector('#search-q')?.getBoundingClientRect();
+    return spot && box && spot.width > box.width && Math.abs(spot.left - box.left) < 12;
+  }, { timeout: 5000 }).then(() => true, () => false);
+  check('tour points at the search box', spotOnSearch);
+  check('one panda on screen during the tour', await page.$$eval('.mascot', (ms) => ms.filter((m) => getComputedStyle(m).visibility !== 'hidden' && m.getBoundingClientRect().width > 0).length) === 1);
+  for (let n = 0; n < 3; n += 1) { await page.click('.tour-foot .btn--primary'); await sleep(250); }
+  await page.waitForFunction(() => location.hash.startsWith('#/library'));
+  check('tour step 4 opens the Library', ((await text('#tour-title')) || '').includes('Your courses'));
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !document.querySelector('.tour'));
+  check('Escape ends the tour and remembers it', await page.evaluate(() => localStorage.getItem('tobu.tour') === 'done'));
+  await go('#/settings');
+  await page.waitForSelector('.settings-help .btn');
+  await page.click('.settings-help .btn');
+  await page.waitForSelector('.tour-card');
+  check('Settings can show the tour again', true);
+  await page.click('.tour-foot .btn--quiet');
+  await page.waitForFunction(() => !document.querySelector('.tour'));
+  await go('#/settings');
+  await page.click('.seg-option input[value="dark"]');
+  check('Dark theme applies at once', await page.evaluate(() => document.documentElement.dataset.theme === 'dark'));
+  await page.click('.seg-option input[value="bamboo"]');
+  await page.click('.seg-option input[value="l"]');
+  check('accent and text size apply', await page.evaluate(() => document.documentElement.dataset.accent === 'bamboo' && getComputedStyle(document.documentElement).fontSize === '17px'));
+  await page.reload({ waitUntil: 'networkidle0' });
+  check('appearance is kept after a restart', await page.evaluate(() => document.documentElement.dataset.theme === 'dark' && document.documentElement.dataset.accent === 'bamboo'));
+  await shot('15-settings-dark');
+  await page.evaluate(() => localStorage.removeItem('tobu.appearance'));
 } catch (e) {
   check('script error', false, e.message.split('\n')[0]);
   await shot('zz-crash').catch(() => {});
