@@ -42,6 +42,7 @@
 
 .lt-setting { display: flex; flex-direction: column; gap: var(--space-xs); padding-top: var(--space-lg); border-top: var(--rule-hair) solid var(--color-rule); }
 .lt-setting h2 { font-size: var(--text-lg); color: var(--color-ink); }
+.lt-setting .lt-note + h2 { margin-top: var(--space-md); }
 .lt-choices { display: flex; flex-direction: column; gap: var(--space-2xs); }
 .lt-choice { display: inline-flex; align-items: center; gap: var(--space-xs); min-height: 32px; color: var(--color-ink-2); font-size: var(--text-sm); cursor: pointer; }
 .lt-choice input { accent-color: var(--color-accent); }
