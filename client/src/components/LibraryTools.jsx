@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
-import { getSettings, ingestUrl, saveSettings, uploadRecording } from '../api';
+import { useEffect, useState } from 'react';
+import { getSettings, ingestUrl, saveSettings } from '../api';
+import { useRecording } from '../lib/useRecording';
 import api from '../api';
 import { formatTimestamp } from '../lib/format';
 import './LibraryTools.css';
 
-function CoursePicker({ folders, value, onChange, id }) {
+function CoursePicker({ folders, value, onChange, id, disabled }) {
   return (
-    <select id={id} className="lt-course" value={value} onChange={(e) => onChange(e.target.value)} required>
+    <select id={id} className="lt-course" value={value} onChange={(e) => onChange(e.target.value)} required disabled={disabled}>
       <option value="" disabled>Choose a course</option>
       {folders.map((f) => <option key={f.folder} value={f.folder}>{f.name}</option>)}
     </select>
@@ -90,77 +91,34 @@ export function AddFromLink({ folders, onDone, onClose }) {
 }
 
 // Record a lecture live (microphone), saved into a course folder and indexed when it stops.
-export function Recorder({ folders, onDone, onClose }) {
-  const [course, setCourse] = useState(folders[0]?.folder || '');
-  const [state, setState] = useState('idle'); // idle, recording, saving
-  const [elapsed, setElapsed] = useState(0);
-  const [error, setError] = useState(null);
-  const rec = useRef(null);
-
-  useEffect(() => {
-    if (state !== 'recording') return undefined;
-    const startedAt = Date.now() - elapsed * 1000;
-    const id = setInterval(() => setElapsed((Date.now() - startedAt) / 1000), 500);
-    return () => clearInterval(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state]);
-
-  // Stop the microphone if the panel closes mid-recording
-  useEffect(() => () => rec.current?.stream?.getTracks().forEach((t) => t.stop()), []);
-
-  const start = async () => {
-    setError(null);
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const recorder = new MediaRecorder(stream, { mimeType: MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : undefined });
-      const chunks = [];
-      recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-      recorder.onstop = async () => {
-        stream.getTracks().forEach((t) => t.stop());
-        setState('saving');
-        try {
-          await uploadRecording(new Blob(chunks, { type: recorder.mimeType || 'audio/webm' }), course, 'recording.webm');
-          setState('idle');
-          setElapsed(0);
-          onDone?.('Recording saved. TOBU is transcribing it now.');
-        } catch (err) {
-          setState('idle');
-          setError(err.response?.data?.error?.message || 'The recording could not be saved.');
-        }
-      };
-      recorder.start(10_000);
-      rec.current = { recorder, stream };
-      setElapsed(0);
-      setState('recording');
-    } catch {
-      setError('TOBU can’t use the microphone. Allow microphone access for TOBU and try again.');
-    }
-  };
-
-  const stop = () => rec.current?.recorder.state === 'recording' && rec.current.recorder.stop();
+// The recording itself lives in RecordingProvider, so it keeps going on other pages.
+export function Recorder({ folders, onClose }) {
+  const { state, elapsed, error, saved, course: recCourse, start, stop } = useRecording();
+  const [course, setCourse] = useState(recCourse || folders[0]?.folder || '');
 
   return (
     <section className="lt-panel" aria-label="Record a lecture">
       <div className="lt-row">
         <label htmlFor="lt-rec-course" className="visually-hidden">Save into course</label>
-        <CoursePicker id="lt-rec-course" folders={folders} value={course} onChange={setCourse} />
+        <CoursePicker id="lt-rec-course" folders={folders} value={state === 'idle' ? course : recCourse} onChange={setCourse} disabled={state !== 'idle'} />
         {state === 'recording' ? (
           <button type="button" className="btn btn--danger" onClick={stop}>
             <span className="material-symbols-outlined" aria-hidden="true">stop</span>
             Stop and save <span className="num">{formatTimestamp(elapsed)}</span>
           </button>
         ) : (
-          <button type="button" className="btn btn--primary" onClick={start} disabled={!course || state === 'saving'}>
+          <button type="button" className="btn btn--primary" onClick={() => start(course)} disabled={!course || state === 'saving'}>
             <span className="material-symbols-outlined" aria-hidden="true">mic</span>
             {state === 'saving' ? 'Saving…' : 'Start recording'}
           </button>
         )}
-        <button type="button" className="icon-btn" onClick={onClose} aria-label="Close" disabled={state !== 'idle'}>
+        <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
           <span className="material-symbols-outlined" aria-hidden="true">close</span>
         </button>
       </div>
-      {state === 'recording' && <p className="lt-note" role="status">Recording. Keep TOBU open until you stop.</p>}
-      {state === 'idle' && <p className="lt-note">Records from this computer’s microphone. The recording is saved into the course folder and searchable once it’s transcribed.</p>}
+      {state === 'recording' && <p className="lt-note" role="status">Recording. You can search or browse meanwhile: it keeps going until you stop it here. Keep TOBU open.</p>}
+      {state === 'idle' && !saved && <p className="lt-note">Records from this computer’s microphone. The recording is saved into the course folder and searchable once it’s transcribed.</p>}
+      {state === 'idle' && saved && <p className="lt-note" role="status">{saved}</p>}
       {error && <div className="notice notice--error" role="alert">{error}</div>}
     </section>
   );

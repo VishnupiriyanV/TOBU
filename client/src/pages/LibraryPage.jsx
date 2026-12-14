@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import {
   pickFiles, pickFolder, ingestFile, ingestFolder,
@@ -7,6 +7,7 @@ import {
 import { TYPE_META, typeOf, formatDuration, stageLabel, timeLeft, isTimed } from '../lib/format';
 import { droppedPath } from '../lib/useDropFolder';
 import { AddFromLink, Recorder } from '../components/LibraryTools';
+import { useRecording } from '../lib/useRecording';
 import './LibraryPage.css';
 
 function FileState({ file, onRetry }) {
@@ -55,9 +56,27 @@ export default function LibraryPage() {
   const [notice, setNotice] = useState(null);
   const [confirm, setConfirm] = useState(null); // folder pending removal
   const [rowConfirm, setRowConfirm] = useState(null); // { path, action: 'remove' | 'reindex' }
-  const [panel, setPanel] = useState(null); // 'link' | 'record'
+  const recording = useRecording();
+  // A recording that is running (or saving) keeps its panel open
+  const [panel, setPanel] = useState(recording?.state !== 'idle' ? 'record' : null); // 'link' | 'record'
   const [dropping, setDropping] = useState(false);
   const linkDone = useCallback(() => refresh(), [refresh]);
+
+  // "Done" notices go away by themselves; errors stay until dismissed
+  useEffect(() => {
+    if (notice?.type !== 'ok') return undefined;
+    const id = setTimeout(() => setNotice(null), 8000);
+    return () => clearTimeout(id);
+  }, [notice]);
+
+  // Recording and link downloads save into a course, so they need one first
+  const openPanel = (name) => {
+    if (!folders?.length) {
+      setNotice({ type: 'err', text: `Add a course folder first: ${name === 'record' ? 'recordings are' : 'downloaded lectures are'} saved into a course.` });
+      return;
+    }
+    setPanel(panel === name ? null : name);
+  };
 
   const act = async (fn, okMsg) => {
     setBusy(true);
@@ -122,11 +141,11 @@ export default function LibraryPage() {
       <header className="library-head">
         <h1>Library</h1>
         <div className="library-actions">
-          <button type="button" className="btn btn--quiet" onClick={() => setPanel(panel === 'record' ? null : 'record')} disabled={offline || !folders?.length} aria-expanded={panel === 'record'}>
+          <button type="button" className="btn btn--quiet" onClick={() => openPanel('record')} disabled={offline} aria-expanded={panel === 'record'}>
             <span className="material-symbols-outlined" aria-hidden="true">mic</span>
             Record
           </button>
-          <button type="button" className="btn btn--quiet" onClick={() => setPanel(panel === 'link' ? null : 'link')} disabled={offline || !folders?.length} aria-expanded={panel === 'link'}>
+          <button type="button" className="btn btn--quiet" onClick={() => openPanel('link')} disabled={offline} aria-expanded={panel === 'link'}>
             <span className="material-symbols-outlined" aria-hidden="true">link</span>
             Add from a link
           </button>
@@ -141,7 +160,7 @@ export default function LibraryPage() {
 
       {panel === 'link' && folders?.length > 0 && <AddFromLink folders={folders} onDone={linkDone} onClose={() => setPanel(null)} />}
       {panel === 'record' && folders?.length > 0 && (
-        <Recorder folders={folders} onClose={() => setPanel(null)} onDone={(text) => { setNotice({ type: 'ok', text }); refresh(); }} />
+        <Recorder folders={folders} onClose={() => setPanel(null)} />
       )}
 
       {stats.total > 0 ? (
@@ -157,7 +176,10 @@ export default function LibraryPage() {
       {notice && (
         <div className={`notice ${notice.type === 'err' ? 'notice--error' : ''}`} role={notice.type === 'err' ? 'alert' : 'status'}>
           <span className="material-symbols-outlined" aria-hidden="true">{notice.type === 'err' ? 'error' : 'check'}</span>
-          {notice.text}
+          <span className="notice-text">{notice.text}</span>
+          <button type="button" className="icon-btn notice-close" onClick={() => setNotice(null)} aria-label="Dismiss">
+            <span className="material-symbols-outlined" aria-hidden="true">close</span>
+          </button>
         </div>
       )}
 

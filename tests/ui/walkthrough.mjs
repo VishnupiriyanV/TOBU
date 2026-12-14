@@ -39,7 +39,7 @@ async function stopMock() {
 }
 const reqs = () => readFileSync(REQLOG, 'utf8');
 
-const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ['--autoplay-policy=no-user-gesture-required'] });
+const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
 const ctx = browser.defaultBrowserContext();
 await ctx.overridePermissions('http://localhost:5173', ['clipboard-read', 'clipboard-write', 'clipboard-sanitized-write']);
 const page = await browser.newPage();
@@ -60,6 +60,8 @@ try {
   await startMock('full');
   await go('#/');
   check('idle state shows example queries', (await count('.search-examples .link')) === 3);
+  const examples = await page.$$eval('.search-examples .link', (ls) => ls.map((l) => l.innerText));
+  check('examples come from the lecture titles', examples.includes('gradient descent'), examples.join(' | '));
   check('search box has focus on load', await page.evaluate(() => document.activeElement?.id === 'search-q'));
   check('Search button disabled when empty', await page.$eval('.search-form .btn', (b) => b.disabled));
   await shot('01-idle');
@@ -340,6 +342,24 @@ try {
   check('remove file drops the row', true);
   await shot('07-library-after-actions');
 
+  // record: keeps going on other pages, shown in the top bar, stopped from the Library
+  writeFileSync(REQLOG, '');
+  await page.click('.library-actions .btn--quiet:first-child');
+  await page.click('.lt-panel .btn--primary');
+  await page.waitForSelector('.topbar-rec', { timeout: 8000 });
+  check('recording shows in the top bar', ((await text('.topbar-rec')) || '').includes('Recording'));
+  await page.click('.topbar-nav a[href^="#/"]:not([href*="library"]):not([href*="settings"])');
+  await page.waitForSelector('#search-q');
+  await sleep(1500);
+  check('recording keeps going on the Search page', ((await text('.topbar-rec')) || '').includes('Recording'));
+  await page.click('.topbar-rec');
+  await page.waitForSelector('.lt-panel .btn--danger');
+  check('back in the Library the recorder is still open', true);
+  await page.click('.lt-panel .btn--danger');
+  await page.waitForFunction(() => !document.querySelector('.topbar-rec') && document.querySelector('.lt-panel')?.innerText.includes('Recording saved'), { timeout: 8000 });
+  check('stop saves the recording into the course', reqs().includes('/ingest/recording'), reqs().split('\n').filter((l) => l.includes('recording')).join(' '));
+  await page.click('.lt-panel .icon-btn');
+
   // ── S3: empty library ──
   await startMock('empty');
   await go('#/');
@@ -349,6 +369,10 @@ try {
   check('"Go to Library" navigates', page.url().endsWith('#/library'));
   check('library empty state', ((await text('.empty h2')) || '').includes('No courses yet'));
   check('status says library is empty', (await text('.status')) === 'Library is empty');
+  await page.click('.library-actions .btn--quiet:first-child');
+  check('Record with no course says to add one first', ((await text('.notice')) || '').includes('Add a course folder first'), await text('.notice'));
+  await page.click('.notice-close');
+  check('a notice can be dismissed', (await count('.notice')) === 0);
   await shot('08-empty');
 
   // ── S4: offline ──

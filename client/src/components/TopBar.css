@@ -43,3 +43,19 @@
   .topbar-nav { gap: var(--space-md); }
   .topbar .status-text, .topbar .status-progress, .topbar .status-more { display: none; }
 }
+
+/* A live recording, visible from every page */
+.topbar-rec {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin-left: auto;
+  color: var(--color-error);
+  font: 500 var(--text-sm)/1 var(--font-display);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.topbar-rec + .status { margin-left: 0; }
+.topbar-rec-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--color-error); animation: rec-pulse 1.6s ease-in-out infinite; }
+@keyframes rec-pulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .topbar-rec-dot { animation: none; } }

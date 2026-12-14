@@ -143,3 +143,6 @@ body { color: var(--color-ink-2); }
 @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
 
 .num { font-family: var(--font-outlier); font-variant-numeric: tabular-nums; }
+.notice-text { flex: 1; }
+.notice .notice-close { margin: -6px -6px -6px auto; }
+.notice .notice-close .material-symbols-outlined { color: var(--color-muted); }

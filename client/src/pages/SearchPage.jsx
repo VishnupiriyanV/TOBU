@@ -63,6 +63,27 @@ const EXAMPLES = [
   'what is on the exam',
 ];
 
+// Example searches from the student's own lecture titles ("Lecture 2 - Branching and
+// Iteration.mp4" gives "branching and iteration"), so a first click finds something.
+// Generic examples only when the titles say nothing (Recording 2026-12-10.ogg, IMG_0042.mp4).
+function examplesFrom(folders) {
+  const topics = [];
+  (folders || []).forEach((f) => f.files.forEach((x) => {
+    if (x.state !== 'indexed') return;
+    const topic = (x.file_name || '')
+      .replace(/\.[^.]+$/, '')
+      .replace(/^(lecture|lec|week|class|session|part|chapter|unit|module)?\s*[\d.]+\s*[-–:.)]?\s*/i, '')
+      .replace(/\b(slides?|notes?|recording|lecture|handout)\b/gi, '')
+      .replace(/[_\s]+/g, ' ')
+      .replace(/[^\p{L}\p{N}\s,'-]/gu, '')
+      .trim()
+      .toLowerCase();
+    const words = topic.split(' ').filter((w) => /\p{L}{3,}/u.test(w));
+    if (words.length >= 2 && !/\d{3,}/.test(topic) && !topics.includes(topic)) topics.push(topic);
+  }));
+  return topics.length >= 2 ? topics.slice(0, 3) : EXAMPLES;
+}
+
 function Highlight({ text, query }) {
   const words = query.toLowerCase().split(/\s+/).filter((w) => w.length > 2);
   if (!words.length) return text;
@@ -363,7 +384,7 @@ export default function SearchPage() {
               <h2>Ask it the way you’d ask a classmate</h2>
               <p>TOBU searches by meaning and jumps to the moment in the lecture or the page in the slides.</p>
               <div className="search-examples">
-                {EXAMPLES.map((q) => (
+                {examplesFrom(folders).map((q) => (
                   <button key={q} type="button" className="link" onClick={() => tryExample(q)}>{q}</button>
                 ))}
               </div>
