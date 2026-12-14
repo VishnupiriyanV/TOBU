@@ -121,7 +121,7 @@ function loadTheme() {
     if (THEMES.includes(t)) nativeTheme.themeSource = t;
   } catch { /* first start: follow the system */ }
 }
-const windowBackground = () => (nativeTheme.shouldUseDarkColors ? '#14161c' : '#f9fafc');
+const windowBackground = () => (nativeTheme.shouldUseDarkColors ? '#1c1410' : '#faf6f2');
 
 ipcMain.on('appearance:theme', (_event, theme) => {
   if (!THEMES.includes(theme) || nativeTheme.themeSource === theme) return;
