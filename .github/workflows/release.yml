@@ -96,6 +96,8 @@ jobs:
             release/*.exe
             release/*.dmg
             release/*.AppImage
+            release/*.blockmap
+            release/latest*.yml
           if-no-files-found: error
 
   release:

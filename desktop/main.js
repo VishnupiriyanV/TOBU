@@ -1,6 +1,7 @@
 const { app, BrowserWindow, dialog, ipcMain, shell } = require('electron');
 const path = require('path');
-const { spawn } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
+const { startUpdates } = require('./updates');
 const http = require('http');
 
 // Determine if we are running in development or production mode
@@ -144,6 +145,7 @@ app.whenReady().then(async () => {
   try {
     await startBackend();
     createWindow();
+    startUpdates({ getWindow: () => mainWindow, beforeInstall: stopBackend });
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) {
@@ -159,18 +161,21 @@ app.whenReady().then(async () => {
   }
 });
 
-// Cleanly terminate backend process when the app quits
-app.on('will-quit', () => {
-  if (backendProcess && !backendProcess.killed) {
+// Stops the engine. On Windows this waits until it has exited: an update's installer
+// replaces the engine's files right after TOBU quits, and Windows locks a running file.
+function stopBackend() {
+  if (backendProcess && !backendProcess.killed && backendProcess.exitCode === null) {
     console.log('Terminating backend process...');
     if (process.platform === 'win32') {
-      // Use taskkill to kill process tree on Windows to prevent orphaned uvicorn workers
-      spawn('taskkill', ['/pid', backendProcess.pid, '/f', '/t']);
+      // taskkill /t ends the whole process tree, so no uvicorn worker is left behind
+      spawnSync('taskkill', ['/pid', String(backendProcess.pid), '/f', '/t']);
     } else {
       backendProcess.kill('SIGTERM');
     }
   }
-});
+}
+
+app.on('will-quit', stopBackend);
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {

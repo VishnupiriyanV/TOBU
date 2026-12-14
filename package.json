@@ -67,6 +67,16 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "perMachine": false
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "VishnupiriyanV",
+        "repo": "TOBU"
+      }
+    ]
+  },
+  "dependencies": {
+    "electron-updater": "6.1.8"
   }
 }
