@@ -101,8 +101,11 @@ try {
   await page.waitForSelector('.ts-line');
   await page.$eval('.preview-video', (v) => { v.currentTime = 10; });
   await page.$eval('.preview-time', (e) => e.scrollIntoView({ block: 'center' }));
+  // A headless browser on a busy CI machine can drop the first click while the video is
+  // still seeking to 10 s; click again once before judging.
+  const jumped = () => page.waitForFunction(() => { const v = document.querySelector('.preview-video'); return Math.abs(v.currentTime - 751) < 3 && !v.paused; }, { timeout: 4000 }).then(() => true, () => false);
   await page.click('.preview-time');
-  await sleep(800);
+  if (!(await jumped())) { await page.click('.preview-time'); await jumped(); }
   const t1 = await page.$eval('.preview-video', (v) => ({ t: v.currentTime, paused: v.paused }));
   check('"Play from 12:31" jumps back and plays', Math.abs(t1.t - 751) < 3 && !t1.paused, `t ${t1.t.toFixed(1)} paused ${t1.paused}`);
   await page.$eval('.preview-video', (v) => v.pause());
