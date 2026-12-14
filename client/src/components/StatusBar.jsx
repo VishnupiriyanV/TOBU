@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { stageLabel } from '../lib/format';
 import './StatusBar.css';
 
@@ -35,7 +36,12 @@ export default function StatusBar({ library }) {
       {stats.pending.length > 1 && !offline && stats.running && (
         <span className="status-more num">+{stats.pending.length - 1}</span>
       )}
-      {stats.failed > 0 && !offline && <span className="status-failed">{stats.failed} failed</span>}
+      {stats.failed > 0 && !offline && <Link to="/library" className="status-failed">{stats.failed} failed</Link>}
+      {stats.missing > 0 && !offline && (
+        <Link to="/library" className="status-failed" title="Moved or deleted since they were added">
+          {stats.missing} moved or deleted
+        </Link>
+      )}
     </div>
   );
 }

@@ -6,7 +6,7 @@ import {
 } from '../api';
 import { TYPE_META, typeOf, formatDuration, stageLabel, timeLeft, isTimed } from '../lib/format';
 import { droppedPath } from '../lib/useDropFolder';
-import { AddFromLink, Recorder, SpeechSetting } from '../components/LibraryTools';
+import { AddFromLink, Recorder } from '../components/LibraryTools';
 import './LibraryPage.css';
 
 function FileState({ file, onRetry }) {
@@ -54,6 +54,7 @@ export default function LibraryPage() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState(null);
   const [confirm, setConfirm] = useState(null); // folder pending removal
+  const [rowConfirm, setRowConfirm] = useState(null); // { path, action: 'remove' | 'reindex' }
   const [panel, setPanel] = useState(null); // 'link' | 'record'
   const [dropping, setDropping] = useState(false);
   const linkDone = useCallback(() => refresh(), [refresh]);
@@ -186,6 +187,7 @@ export default function LibraryPage() {
 
       {(folders || []).map((folder) => {
         const ready = folder.files.filter((f) => f.state === 'indexed').length;
+        const gone = folder.files.length > 0 && folder.files.every((f) => f.state === 'missing');
         return (
           <section key={folder.folder} className="course" aria-labelledby={`course-${folder.folder}`}>
             <header className="course-head">
@@ -228,6 +230,14 @@ export default function LibraryPage() {
               )}
             </header>
 
+            {gone && confirm !== folder.folder && (
+              <div className="notice notice--error course-gone" role="status">
+                <span className="material-symbols-outlined" aria-hidden="true">folder_off</span>
+                <span>This folder was moved or deleted. Put it back, or remove the course from TOBU.</span>
+                <button type="button" className="btn btn--quiet" onClick={() => setConfirm(folder.folder)}>Remove course</button>
+              </div>
+            )}
+
             {folder.files.length > 0 && (
               <table className="files">
                 <thead>
@@ -260,24 +270,46 @@ export default function LibraryPage() {
                           />
                         </td>
                         <td className="files-actions">
-                          <button
-                            type="button"
-                            className="icon-btn"
-                            title="Index again"
-                            aria-label={`Index ${file.file_name} again`}
-                            onClick={() => act(() => reindexFile(file.file_path).then(() => `Re-indexing ${file.file_name}.`))}
-                          >
-                            <span className="material-symbols-outlined" aria-hidden="true">refresh</span>
-                          </button>
-                          <button
-                            type="button"
-                            className="icon-btn"
-                            title="Remove from TOBU (file stays on disk)"
-                            aria-label={`Remove ${file.file_name} from TOBU`}
-                            onClick={() => act(() => deleteFile(file.file_path).then(() => `Removed ${file.file_name}.`))}
-                          >
-                            <span className="material-symbols-outlined" aria-hidden="true">close</span>
-                          </button>
+                          {rowConfirm?.path === file.file_path ? (
+                            <span className="row-confirm">
+                              {rowConfirm.action === 'remove'
+                                ? 'Remove from TOBU? The file stays on disk.'
+                                : isTimed(t) ? 'Transcribe again from the start?' : 'Index again?'}
+                              <button
+                                type="button"
+                                className={`btn ${rowConfirm.action === 'remove' ? 'btn--danger' : 'btn--primary'}`}
+                                onClick={() => {
+                                  setRowConfirm(null);
+                                  if (rowConfirm.action === 'remove') act(() => deleteFile(file.file_path).then(() => `Removed ${file.file_name}. The file is still on disk.`));
+                                  else act(() => reindexFile(file.file_path).then(() => `Indexing ${file.file_name} again.`));
+                                }}
+                              >
+                                {rowConfirm.action === 'remove' ? 'Remove' : 'Index again'}
+                              </button>
+                              <button type="button" className="btn btn--quiet" onClick={() => setRowConfirm(null)}>Cancel</button>
+                            </span>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                className="icon-btn"
+                                title="Index again"
+                                aria-label={`Index ${file.file_name} again`}
+                                onClick={() => setRowConfirm({ path: file.file_path, action: 'reindex' })}
+                              >
+                                <span className="material-symbols-outlined" aria-hidden="true">refresh</span>
+                              </button>
+                              <button
+                                type="button"
+                                className="icon-btn"
+                                title="Remove from TOBU (file stays on disk)"
+                                aria-label={`Remove ${file.file_name} from TOBU`}
+                                onClick={() => setRowConfirm({ path: file.file_path, action: 'remove' })}
+                              >
+                                <span className="material-symbols-outlined" aria-hidden="true">close</span>
+                              </button>
+                            </>
+                          )}
                         </td>
                       </tr>
                     );
@@ -289,7 +321,6 @@ export default function LibraryPage() {
         );
       })}
 
-      {folders?.length > 0 && <SpeechSetting />}
     </div>
   );
 }

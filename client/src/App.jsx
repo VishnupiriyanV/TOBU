@@ -3,6 +3,7 @@ import { HashRouter, Routes, Route } from 'react-router-dom';
 import Layout from './components/Layout';
 import SearchPage from './pages/SearchPage';
 import LibraryPage from './pages/LibraryPage';
+import SettingsPage from './pages/SettingsPage';
 import Onboarding from './components/Onboarding';
 import { API_BASE } from './api';
 
@@ -44,6 +45,7 @@ export default function App() {
           <Route element={<Layout />}>
             <Route path="/" element={<SearchPage />} />
             <Route path="/library" element={<LibraryPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
           </Route>
         </Routes>
       </ErrorBoundary>

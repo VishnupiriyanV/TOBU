@@ -169,13 +169,22 @@ export function Recorder({ folders, onDone, onClose }) {
 // Fast or best transcription, and which languages search understands
 export function SpeechSetting() {
   const [s, setS] = useState(null);
-  useEffect(() => { getSettings().then(setS).catch(() => {}); }, []);
-  if (!s) return null;
-  const pick = (v) => saveSettings({ transcription_quality: v }).then(setS).catch(() => {});
-  const pickLanguage = (v) => saveSettings({ search_language: v }).then(setS).catch(() => {});
+  const [error, setError] = useState(null);
+  const load = () => getSettings().then((d) => { setS(d); setError(null); })
+    .catch(() => setError('Settings can’t be loaded: TOBU’s engine is not running.'));
+  useEffect(() => { load(); }, []);
+  const save = (patch) => saveSettings(patch)
+    .then((d) => { setS(d); setError(null); })
+    .catch((err) => setError(err.response?.data?.error?.message || 'That setting could not be saved. Try again.'));
+  if (!s) {
+    return error
+      ? <div className="notice notice--error" role="alert">{error} <button type="button" className="link" onClick={load}>Try again</button></div>
+      : null;
+  }
   const auto = s.gpu ? 'best' : 'fast';
   return (
     <section className="lt-setting" aria-labelledby="lt-speech">
+      {error && <div className="notice notice--error" role="alert">{error}</div>}
       <h2 id="lt-speech">Transcription</h2>
       <div className="lt-choices" role="radiogroup" aria-labelledby="lt-speech">
         {[
@@ -184,7 +193,7 @@ export function SpeechSetting() {
           ['best', 'Best: most accurate, needs a graphics card to be quick'],
         ].map(([v, label]) => (
           <label key={v} className="lt-choice">
-            <input type="radio" name="speech" value={v} checked={s.transcription_quality === v} onChange={() => pick(v)} />
+            <input type="radio" name="speech" value={v} checked={s.transcription_quality === v} onChange={() => save({ transcription_quality: v })} />
             {label}
           </label>
         ))}
@@ -197,7 +206,7 @@ export function SpeechSetting() {
           ['multilingual', 'Any language: for lectures, or questions, in any of 50+ languages'],
         ].map(([v, label]) => (
           <label key={v} className="lt-choice">
-            <input type="radio" name="language" value={v} checked={(s.search_language || 'english') === v} onChange={() => pickLanguage(v)} />
+            <input type="radio" name="language" value={v} checked={(s.search_language || 'english') === v} onChange={() => save({ search_language: v })} />
             {label}
           </label>
         ))}

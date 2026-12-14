@@ -1,0 +1,8 @@
+.settings {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--space-xl) var(--space-xl) var(--space-2xl);
+}
+.settings > * { max-width: 720px; }
+.settings h1 { color: var(--color-ink); margin-bottom: var(--space-lg); }
+.settings .lt-setting { border-top: 0; padding-top: 0; }

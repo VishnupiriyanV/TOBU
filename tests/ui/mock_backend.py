@@ -112,7 +112,11 @@ HITS = [
     {"file_name": "Office hours.m4a", "file_path": f"{ML}/Office hours.m4a", "start": 95, "end": 110, "match_kind": "text",
      "text": "Someone asked about gradient descent with momentum.", "score": 0.0165, "source_type": "audio", "matched_by": ["semantic"], "similarity": 0.52},
     {"file_name": "Cell respiration.mp4", "file_path": f"{BIO}/Cell respiration.mp4", "start": 1220, "match_kind": "text",
-     "text": "the concentration gradient across the membrane drives ATP synthase", "score": 0.008, "source_type": "video", "matched_by": ["semantic"], "similarity": 0.24}]
+     "text": "the concentration gradient across the membrane drives ATP synthase", "score": 0.008, "source_type": "video", "matched_by": ["semantic"], "similarity": 0.24},
+    # The same lecture added again in a backup course, since moved: merged into the first hit
+    {"file_name": "Lecture 04 - Gradient Descent.mp4", "file_path": "/home/student/ML Backup/Lecture 04 - Gradient Descent.mp4", "start": 751.2, "end": 790,
+     "match_kind": "text", "text": "So the idea of gradient descent is that we take a small step.", "score": 0.0095, "source_type": "video",
+     "matched_by": ["semantic"], "similarity": 0.7, "missing": True}]
 
 SEGMENTS = [{"start": float(t), "end": float(t + 9), "text": f"Sentence at {t // 60} minutes {t % 60} seconds about descent."} for t in range(0, 900, 10)]
 TRANSCRIPT = {"file_path": LEC, "file_name": "Lecture 04 - Gradient Descent.mp4", "source_type": "video", "duration": 900,

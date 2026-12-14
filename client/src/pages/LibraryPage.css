@@ -120,3 +120,8 @@
 .state-busy-cell { display: flex; flex-direction: column; gap: var(--space-3xs); }
 .state-eta { color: var(--color-muted); font-size: var(--text-xs); }
 .files-origin { display: block; color: var(--color-muted); font-size: var(--text-xs); }
+
+/* Inline "are you sure" for one file */
+.row-confirm { display: inline-flex; align-items: center; gap: var(--space-xs); font-size: var(--text-sm); color: var(--color-ink); white-space: normal; text-align: left; }
+.course-gone { display: flex; align-items: center; gap: var(--space-sm); margin-bottom: var(--space-sm); }
+.course-gone span:nth-child(2) { flex: 1; }

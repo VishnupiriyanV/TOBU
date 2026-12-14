@@ -77,6 +77,7 @@ try {
   const loc = await page.$$eval('.hit-where', (els) => els.map((e) => e.innerText.trim()));
   check('locator column shows times, page, notes', loc.join('|') === '12:31|p. 7|7:00|notes|1:35', loc.join('|'));
   check('screen-only hit labelled On screen with its frame', (await text('.hits li:nth-child(3) .hit-meta')).includes('On screen') && (await count('.hits li:nth-child(3) .hit-frame')) === 1);
+  check('a copy in another course is merged, not listed twice', ((await text('.hits li:nth-child(1) .hit-meta')) || '').includes('also in ML Backup'), await text('.hits li:nth-child(1) .hit-meta'));
   check('recording hit labelled Recording', (await text('.hits li:nth-child(5) .hit-meta')).includes('Recording'));
   check('query words highlighted in snippet', (await count('.hit-snippet mark')) >= 2);
   await shot('02-results');
@@ -286,7 +287,10 @@ try {
   await shot('06b-add-link');
   await page.click('.lt-panel .icon-btn');
 
-  // speech quality
+  // speech quality, on its own Settings tab
+  await page.click('.topbar-nav a[href="#/settings"]');
+  await page.waitForSelector('.lt-choice input');
+  check('Settings tab opens the settings', (await text('.settings h1')) === 'Settings');
   writeFileSync(REQLOG, '');
   await page.$$eval('.lt-choice input', (is) => is[2].click());
   await sleep(500);
@@ -300,6 +304,8 @@ try {
   check('language switch says search keeps working', (await text('.lt-setting')).includes('Search keeps working'));
   await page.click('.lt-choice input[value="english"]');
   await sleep(300);
+  await page.click('.topbar-nav a[href="#/library"]');
+  await page.waitForSelector('.course');
 
   // remove course: confirm, cancel, confirm, remove
   const physTools = async () => (await page.$$('.course')).at(-1);
@@ -322,8 +328,14 @@ try {
   await page.waitForFunction(() => !document.querySelector('.files-error'));
   check('Retry turns failed into Waiting', (await page.$$eval('tbody tr', (rs) => rs.find((r) => r.innerText.includes('broken.mkv'))?.innerText)).includes('Waiting'));
 
-  // remove a file
-  await page.$$eval('tbody tr', (rs) => rs.find((r) => r.innerText.includes('exam-notes.md')).querySelector('.files-actions .icon-btn:last-child').click());
+  // remove a file: asks first, Cancel keeps it
+  const notesRow = (sel) => page.$$eval('tbody tr', (rs, q) => rs.find((r) => r.innerText.includes('exam-notes.md')).querySelector(q).click(), sel);
+  await notesRow('.files-actions .icon-btn:last-child');
+  check('removing a file asks first', (await page.$$eval('tbody tr', (rs) => rs.find((r) => r.innerText.includes('exam-notes.md')).innerText)).includes('file stays on disk'));
+  await notesRow('.row-confirm .btn--quiet');
+  check('Cancel keeps the file', (await count('.row-confirm')) === 0);
+  await notesRow('.files-actions .icon-btn:last-child');
+  await notesRow('.row-confirm .btn--danger');
   await page.waitForFunction(() => ![...document.querySelectorAll('tbody tr')].some((r) => r.innerText.includes('exam-notes.md')));
   check('remove file drops the row', true);
   await shot('07-library-after-actions');

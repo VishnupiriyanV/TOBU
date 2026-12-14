@@ -58,6 +58,7 @@ export default function useLibrary() {
     ready: files.filter((f) => f.state === 'indexed').length,
     pending: files.filter((f) => f.state === 'queued' || f.state === 'running'),
     failed: files.filter((f) => f.state === 'failed').length,
+    missing: files.filter((f) => f.state === 'missing').length,
     running: files.find((f) => f.state === 'running') || null,
   };
 

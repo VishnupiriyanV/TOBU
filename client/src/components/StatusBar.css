@@ -21,3 +21,5 @@
   transform-origin: left;
   transition: transform var(--dur-long) var(--ease-out);
 }
+a.status-failed { text-decoration: underline; text-underline-offset: 2px; }
+a.status-failed:hover { text-decoration-thickness: 2px; }

@@ -51,6 +51,7 @@ export default function Preview({ item, back, onBack, onClose, onOpen }) {
     return () => ro.disconnect();
   });
   const [copied, setCopied] = useState(false);
+  const [openError, setOpenError] = useState(null);
   const [time, setTime] = useState(null);
   const [links, setLinks] = useState(null);
   const [page, setPage] = useState(t === 'pdf' ? Number(item.start) || 1 : null);
@@ -192,7 +193,7 @@ export default function Preview({ item, back, onBack, onClose, onOpen }) {
             <span className="material-symbols-outlined" aria-hidden="true">{copied ? 'check' : 'content_copy'}</span>
             {copied ? 'Copied' : 'Copy quote with source'}
           </button>
-          <button type="button" className="btn btn--quiet" onClick={() => openMediaNative(item.file_path)}>
+          <button type="button" className="btn btn--quiet" onClick={() => { setOpenError(null); openMediaNative(item.file_path).catch((err) => setOpenError(err.response?.data?.error?.message || 'The file could not be opened. It may have been moved or deleted.')); }}>
             <span className="material-symbols-outlined" aria-hidden="true">open_in_new</span>
             Open file
           </button>
@@ -212,6 +213,8 @@ export default function Preview({ item, back, onBack, onClose, onOpen }) {
             </a>
           )}
         </div>
+
+        {openError && <div className="notice notice--error" role="alert">{openError}</div>}
 
         {timed && <Transcript filePath={item.file_path} time={time} onSeek={(s) => seek(s)} />}
       </div>

@@ -7,6 +7,7 @@ import './TopBar.css';
 const NAV = [
   { to: '/', label: 'Search' },
   { to: '/library', label: 'Library' },
+  { to: '/settings', label: 'Settings' },
 ];
 
 export default function TopBar({ library }) {

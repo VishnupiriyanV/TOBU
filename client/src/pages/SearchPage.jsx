@@ -25,6 +25,38 @@ const wordsFound = (r) => r.keyword_rank != null || r.matched_by?.some((m) => m 
 const closeText = (r) => wordsFound(r) || (r.matched_by?.includes('semantic') && (r.similarity ?? 0) >= CLOSE_MEANING);
 const isFrameOnly = (r) => r.matched_by?.length === 1 && r.matched_by[0] === 'frame';
 
+// The same lecture added in two courses (or once from a folder, once from a link) is
+// transcribed twice, so the passage comes up twice a few seconds apart. Show it once and
+// name the other courses. Copies are recordings of the same length (within 2 s) with hits
+// within 15 s; slides and notes are copies by name and page. One still on disk wins.
+const SAME_LENGTH = 2;
+const SAME_MOMENT = 15;
+function mergeCopies(items, lengthOf) {
+  const out = [];
+  const sameAs = (a, b) => {
+    if (a.match_kind !== b.match_kind || typeOf(a) !== typeOf(b)) return false;
+    if (isTimed(typeOf(a))) {
+      const la = lengthOf(a.file_path);
+      const lb = lengthOf(b.file_path);
+      const sameRecording = la && lb ? Math.abs(la - lb) <= SAME_LENGTH : a.file_name === b.file_name;
+      return sameRecording && Math.abs(Number(a.start) - Number(b.start)) <= SAME_MOMENT;
+    }
+    return a.file_name === b.file_name && a.start === b.start;
+  };
+  for (const it of items) {
+    const i = out.findIndex((k) => k.file_path !== it.file_path && sameAs(k, it));
+    if (i < 0) { out.push({ ...it, also_in: [] }); continue; }
+    const kept = out[i];
+    const other = folderName(it.file_path);
+    if (kept.missing && !it.missing) {
+      out[i] = { ...it, also_in: [...kept.also_in, folderName(kept.file_path)] };
+    } else if (!kept.also_in.includes(other) && other !== folderName(kept.file_path)) {
+      kept.also_in.push(other);
+    }
+  }
+  return out;
+}
+
 const EXAMPLES = [
   'where was backpropagation explained?',
   'definition of entropy',
@@ -175,13 +207,20 @@ export default function SearchPage() {
     if (file) { e.preventDefault(); runImage(file); }
   };
 
+  // Recording lengths from the library, to tell copies of one lecture apart from others
+  const lengths = useMemo(() => {
+    const m = new Map();
+    (folders || []).forEach((f) => f.files.forEach((x) => m.set(x.file_path, x.duration_seconds)));
+    return m;
+  }, [folders]);
+
   const { strong, weak } = useMemo(() => {
-    const all = results || [];
+    const all = imageQuery ? (results || []) : mergeCopies(results || [], (p) => lengths.get(p));
     if (imageQuery) return { strong: all, weak: [] };
     const anyClose = all.some(closeText);
     const close = (r) => closeText(r) || (anyClose && isFrameOnly(r));
     return { strong: all.filter(close), weak: all.filter((r) => !close(r)) };
-  }, [results, imageQuery]);
+  }, [results, imageQuery, lengths]);
   const shown = showWeak ? [...strong, ...weak] : strong;
   const libraryEmpty = folders && stats.total === 0;
   const count = showWeak ? shown.length : strong.length;
@@ -397,7 +436,8 @@ export default function SearchPage() {
                           )}
                           <span className="hit-meta">
                             <span>{item.match_kind === 'shown' ? 'On screen' : item.also_shown ? `${TYPE_META[t].label}, also on screen` : TYPE_META[t].label}</span>
-                            {course && <span>{course}</span>}
+                            {course && <span>{course}{item.also_in?.length ? `, also in ${item.also_in.join(', ')}` : ''}</span>}
+                            {item.missing && <span className="hit-missing">File moved or deleted</span>}
                           </span>
                         </span>
                       </button>
