@@ -166,12 +166,13 @@ export function Recorder({ folders, onDone, onClose }) {
   );
 }
 
-// Fast or best transcription
+// Fast or best transcription, and which languages search understands
 export function SpeechSetting() {
   const [s, setS] = useState(null);
   useEffect(() => { getSettings().then(setS).catch(() => {}); }, []);
   if (!s) return null;
   const pick = (v) => saveSettings({ transcription_quality: v }).then(setS).catch(() => {});
+  const pickLanguage = (v) => saveSettings({ search_language: v }).then(setS).catch(() => {});
   const auto = s.gpu ? 'best' : 'fast';
   return (
     <section className="lt-setting" aria-labelledby="lt-speech">
@@ -189,6 +190,23 @@ export function SpeechSetting() {
         ))}
       </div>
       <p className="lt-note">Applies to files indexed from now on. A different speech model downloads once if needed.</p>
+      <h2 id="lt-language">Search language</h2>
+      <div className="lt-choices" role="radiogroup" aria-labelledby="lt-language">
+        {[
+          ['english', 'English: best for English lectures'],
+          ['multilingual', 'Any language: for lectures, or questions, in any of 50+ languages'],
+        ].map(([v, label]) => (
+          <label key={v} className="lt-choice">
+            <input type="radio" name="language" value={v} checked={(s.search_language || 'english') === v} onChange={() => pickLanguage(v)} />
+            {label}
+          </label>
+        ))}
+      </div>
+      <p className="lt-note" role="status">
+        {s.search_language_ready === false
+          ? 'Switching: the search model downloads once (about 480 MB), then your library is updated. Search keeps working meanwhile.'
+          : 'Changing this updates your whole library. Nothing is transcribed again.'}
+      </p>
     </section>
   );
 }

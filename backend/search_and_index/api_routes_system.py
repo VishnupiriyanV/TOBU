@@ -225,6 +225,9 @@ async def get_settings():
         "transcription_quality": api_service.get_app_setting("transcription_quality", "auto"),
         "gpu": model_downloader.has_gpu(),
         "speech_model": model_downloader.whisper_key(),
+        "search_language": model_downloader.search_language(),
+        # False while the chosen language's model downloads and the library is re-encoded
+        "search_language_ready": model_downloader.semantic_key() == model_downloader.indexed_semantic_key(),
     }}
 
 
@@ -235,4 +238,14 @@ async def set_settings(payload: dict):
         if quality not in ("auto", "fast", "best"):
             raise HTTPException(status_code=400, detail="transcription_quality must be auto, fast or best")
         api_service.set_app_setting("transcription_quality", quality)
+    language = payload.get("search_language")
+    if language is not None:
+        from backend.search_and_index import model_downloader
+        if language not in model_downloader.SEARCH_LANGUAGES:
+            raise HTTPException(status_code=400, detail="search_language must be english or multilingual")
+        api_service.set_app_setting("search_language", language)
+        # The worker re-encodes the library once this model is on disk.
+        key = model_downloader.semantic_key()
+        threading.Thread(target=model_downloader.ensure_all_models, kwargs={"keys": [key]},
+                         daemon=True, name="tobu-models").start()
     return await get_settings()

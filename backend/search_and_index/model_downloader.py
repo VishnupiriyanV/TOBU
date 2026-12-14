@@ -11,6 +11,10 @@ import sys
 import threading
 
 SEMANTIC_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
+# For lectures in other languages, or questions asked in another language than the lecture.
+# On the 30 benchmark questions (scripts/compare_embeddings.py) it finds the moment in the
+# top 5 for 93% of Spanish questions (English model: 57%), but ranks it first less often in English.
+MULTILINGUAL_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 VISUAL_MODEL = "sentence-transformers/clip-ViT-B-32"
 SUMMARIZER_MODEL = "sshleifer/distilbart-cnn-6-6"
 WHISPER_BEST_MODEL = "large-v3-turbo"    # accurate and multilingual; for machines with an NVIDIA GPU
@@ -29,6 +33,7 @@ os.makedirs(MODEL_DIR, exist_ok=True)
 
 MODEL_VISUAL_PATH = os.path.join(MODEL_DIR, "clip-ViT-B-32")
 MODEL_SEMANTIC_PATH = os.path.join(MODEL_DIR, "all-MiniLM-L6-v2")
+MODEL_MULTILINGUAL_PATH = os.path.join(MODEL_DIR, "paraphrase-multilingual-MiniLM-L12-v2")
 MODEL_SUMMARIZER_PATH = os.path.join(MODEL_DIR, "distilbart-cnn-6-6")
 MODEL_WHISPER_PATH = os.path.join(MODEL_DIR, f"whisper-{WHISPER_BEST_MODEL}")
 MODEL_WHISPER_FAST_PATH = os.path.join(MODEL_DIR, f"whisper-{WHISPER_FAST_MODEL}")
@@ -36,12 +41,13 @@ MODEL_WHISPER_FAST_PATH = os.path.join(MODEL_DIR, f"whisper-{WHISPER_FAST_MODEL}
 MARKER = ".complete"
 
 # Only the files each library loads: repos also hold ONNX, TF and Flax copies.
-_ST_FILES = ["*.json", "*.txt", "*.safetensors", "1_Pooling/*.json", "2_Normalize/*", "0_CLIPModel/*.json", "0_CLIPModel/*.txt", "0_CLIPModel/*.safetensors"]
+_ST_FILES = ["*.json", "*.txt", "*.safetensors", "sentencepiece.bpe.model", "1_Pooling/*.json", "2_Normalize/*", "0_CLIPModel/*.json", "0_CLIPModel/*.txt", "0_CLIPModel/*.safetensors"]
 _WHISPER_FILES = ["config.json", "preprocessor_config.json", "model.bin", "tokenizer.json", "vocabulary.*"]
 
 # Sizes measured from the downloaded folders, in MB. Used for progress only.
 MODELS = {
     "semantic": {"label": "Search model", "repo": SEMANTIC_MODEL, "path": MODEL_SEMANTIC_PATH, "mb": 88, "files": _ST_FILES},
+    "semantic_multi": {"label": "Search model (all languages)", "repo": MULTILINGUAL_MODEL, "path": MODEL_MULTILINGUAL_PATH, "mb": 477, "files": _ST_FILES},
     "visual": {"label": "Vision model", "repo": VISUAL_MODEL, "path": MODEL_VISUAL_PATH, "mb": 579, "files": _ST_FILES},
     "summarizer": {"label": "Summary model", "repo": SUMMARIZER_MODEL, "path": MODEL_SUMMARIZER_PATH, "mb": 441,
                    "files": ["*.json", "*.txt", "merges.txt", "vocab.json", "pytorch_model.bin"]},
@@ -187,8 +193,40 @@ def whisper_key():
     return "whisper_best" if has_gpu() else "whisper_fast"
 
 
+def _setting(key, default):
+    try:
+        if __package__:
+            from backend.search_and_index.sql_database import get_setting
+        else:
+            from sql_database import get_setting
+        return get_setting(key, default) or default
+    except Exception:
+        return default
+
+
+SEARCH_LANGUAGES = {"english": "semantic", "multilingual": "semantic_multi"}
+
+
+def search_language():
+    """english (the default) or multilingual: which text model search should use."""
+    choice = str(_setting("search_language", "english")).lower()
+    return choice if choice in SEARCH_LANGUAGES else "english"
+
+
+def semantic_key():
+    """The text model the student chose."""
+    return SEARCH_LANGUAGES[search_language()]
+
+
+def indexed_semantic_key():
+    """The text model the library's vectors were made with. Search and indexing keep
+    using it until the worker has re-encoded the library with the chosen one."""
+    key = str(_setting("semantic_index_model", "semantic"))
+    return key if key in ("semantic", "semantic_multi") else "semantic"
+
+
 def needed_keys():
-    return ["semantic", "visual", "summarizer", whisper_key()]
+    return [semantic_key(), "visual", "summarizer", whisper_key()]
 
 
 def is_ready(key):

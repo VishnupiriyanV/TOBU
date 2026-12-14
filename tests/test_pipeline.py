@@ -284,3 +284,67 @@ def test_model_loads_on_the_cpu_when_the_gpu_is_full(monkeypatch):
     finally:
         md._GPU.clear()
         md._GPU.update(saved)
+
+
+def test_search_language_switch_reencodes_the_stored_text(monkeypatch):
+    pd = pytest.importorskip("pandas")
+    pytest.importorskip("sentence_transformers")
+    import model_downloader as md
+    import semantic_engine as se
+
+    passage, summary = "el ciclo de Calvin fija el carbono", "fotosíntesis"
+    tables = {"semantic_segments": pd.DataFrame({"vector": [[0.0]], "context": [passage], "text": ["x"]}),
+              "summary_segments": pd.DataFrame({"vector": [[0.0]], "summary": [summary]})}
+
+    class Table:
+        def __init__(self, name):
+            self.name = name
+
+        def to_pandas(self):
+            return tables[self.name].copy()
+
+    class Store:
+        def table_names(self):
+            return list(tables)
+
+        def open_table(self, name):
+            return Table(name)
+
+        def create_table(self, name, data, mode):
+            assert mode == "overwrite"
+            tables[name] = data
+
+    used, ready = [], set()
+    monkeypatch.setattr(se.lancedb, "connect", lambda p: Store(), raising=False)
+    monkeypatch.setattr(se, "embed", lambda texts, key=None: used.append(key) or [[float(len(t))] for t in texts])
+    monkeypatch.setattr(md, "is_ready", lambda key: key in ready)
+
+    assert md.search_language() == "english" and md.indexed_semantic_key() == "semantic"
+    db.set_setting("search_language", "multilingual")
+    assert md.semantic_key() == "semantic_multi"
+    assert not se.library_needs_reencoding()  # not downloaded yet: search keeps the English model
+    assert md.indexed_semantic_key() == "semantic"
+
+    ready.add("semantic_multi")
+    assert se.library_needs_reencoding()
+    assert se.reencode_library() == 2
+    assert used == ["semantic_multi", "semantic_multi"]
+    assert tables["semantic_segments"]["vector"].tolist() == [[float(len(passage))]]
+    assert tables["summary_segments"]["vector"].tolist() == [[float(len(summary))]]
+    assert md.indexed_semantic_key() == "semantic_multi" and not se.library_needs_reencoding()
+
+
+def test_cancelled_language_switch_leaves_the_library_as_it_was(monkeypatch):
+    pd = pytest.importorskip("pandas")
+    pytest.importorskip("sentence_transformers")
+    import semantic_engine as se
+
+    frame = pd.DataFrame({"vector": [[0.0]], "context": ["a"], "text": ["a"]})
+    written = []
+    store = types.SimpleNamespace(table_names=lambda: ["semantic_segments"],
+                                  open_table=lambda n: types.SimpleNamespace(to_pandas=frame.copy),
+                                  create_table=lambda *a, **k: written.append(a))
+    monkeypatch.setattr(se.lancedb, "connect", lambda p: store, raising=False)
+    db.set_setting("search_language", "multilingual")
+    assert se.reencode_library(cancelled=lambda: True) is None
+    assert written == [] and db.get_setting("semantic_index_model") is None

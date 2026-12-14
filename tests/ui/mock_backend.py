@@ -90,7 +90,8 @@ MODEL_SIZES = {"semantic": 88, "visual": 579, "summarizer": 441, "whisper_fast":
 MODELS = {k: {"label": {"semantic": "Search model", "visual": "Vision model", "summarizer": "Summary model"}.get(k, "Speech model"),
               "ready": MODE != "fresh", "bytes": 0, "total": mb * 2**20} for k, mb in MODEL_SIZES.items()}
 DL = {"running": False, "current": None, "error": None, "fail_once": MODE == "fresh"}
-SETTINGS = {"transcription_quality": "auto", "gpu": False, "speech_model": "whisper_fast"}
+SETTINGS = {"transcription_quality": "auto", "gpu": False, "speech_model": "whisper_fast",
+            "search_language": "english", "search_language_ready": True}
 DOWNLOADS = []
 SAMPLE = {"state": "idle", "progress": 0.0, "error": None, "size_mb": 97}
 
@@ -346,7 +347,9 @@ class H(BaseHTTPRequestHandler):
                 threading.Thread(target=_model_download, daemon=True).start()
             return self.ok({"message": "Download started"})
         if p.endswith("/system/settings"):
-            SETTINGS.update({k: v for k, v in b.items() if k == "transcription_quality"})
+            SETTINGS.update({k: v for k, v in b.items() if k in ("transcription_quality", "search_language")})
+            if "search_language" in b:  # the real engine downloads a model, then re-encodes
+                SETTINGS["search_language_ready"] = b["search_language"] == "english"
             return self.ok(SETTINGS)
         if p.endswith("/sample/install"):
             if SAMPLE["state"] != "downloading":

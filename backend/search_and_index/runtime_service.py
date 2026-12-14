@@ -1,6 +1,7 @@
 from datetime import datetime
 import os
 import sqlite3
+import threading
 import time
 import traceback
 
@@ -237,9 +238,37 @@ def compact_vector_store():
         print(f"[TOBU] Could not compact the vector store: {e}")
 
 
+def switch_search_language():
+    """When the student picked another search language and its model is downloaded,
+    re-encode the library with it. Runs between jobs. False only when it failed."""
+    try:
+        if __package__:
+            from backend.search_and_index import model_downloader, semantic_engine
+        else:
+            import model_downloader
+            import semantic_engine
+        wanted = model_downloader.semantic_key()
+        if wanted == model_downloader.indexed_semantic_key():
+            return True
+        if not model_downloader.is_ready(wanted):
+            # The download started from Settings stopped (offline, TOBU closed): try again.
+            threading.Thread(target=model_downloader.ensure_all_models, kwargs={"keys": [wanted]},
+                             daemon=True, name="tobu-models").start()
+            return False
+        started = time.monotonic()
+        count = semantic_engine.reencode_library()
+        print(f"[TOBU] Search language switched: {count} passages re-encoded in {time.monotonic() - started:.0f} s")
+        return True
+    except Exception as e:
+        traceback.print_exc()
+        print(f"[TOBU] Could not switch the search language: {e}")
+        return False
+
+
 def worker_loop(poll_interval=1.0, stop_flag=None):
     reset_stale_running_jobs()
     worked = True  # compact once at start-up too
+    reencode_after = 0.0  # after a failed language switch, wait 5 minutes before trying again
 
     while True:
         if stop_flag and stop_flag():
@@ -249,6 +278,8 @@ def worker_loop(poll_interval=1.0, stop_flag=None):
             if worked:  # the queue just emptied
                 compact_vector_store()
                 worked = False
+            if time.monotonic() >= reencode_after:
+                reencode_after = time.monotonic() + (300 if not switch_search_language() else 0)
             time.sleep(poll_interval)
             continue
         process_job(job)

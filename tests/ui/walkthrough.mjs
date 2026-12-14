@@ -260,6 +260,15 @@ try {
   await sleep(500);
   check('speech quality choice saved', reqs().includes('"transcription_quality": "best"'), reqs().split('\n').filter((l) => l.includes('settings')).join(' '));
 
+  // search language
+  writeFileSync(REQLOG, '');
+  await page.click('.lt-choice input[value="multilingual"]');
+  await page.waitForFunction(() => document.querySelector('.lt-setting')?.innerText.includes('Switching'), { timeout: 5000 }).catch(() => {});
+  check('search language choice saved', reqs().includes('"search_language": "multilingual"'), reqs().split('\n').filter((l) => l.includes('settings')).join(' '));
+  check('language switch says search keeps working', (await text('.lt-setting')).includes('Search keeps working'));
+  await page.click('.lt-choice input[value="english"]');
+  await sleep(300);
+
   // remove course: confirm, cancel, confirm, remove
   const physTools = async () => (await page.$$('.course')).at(-1);
   let c = await physTools();
@@ -272,7 +281,9 @@ try {
   await (await c.$('.course-confirm .btn--danger')).click();
   await page.waitForFunction(() => document.querySelectorAll('.course').length === 2);
   check('confirm removes the course', true);
-  check('removal notice says disk untouched', (await text('.notice')).includes('not touched'));
+  // The notice can render a moment after the course leaves the list.
+  await page.waitForFunction(() => document.querySelector('.notice')?.innerText.includes('not touched'), { timeout: 5000 }).catch(() => {});
+  check('removal notice says disk untouched', ((await text('.notice')) || '').includes('not touched'), await text('.notice'));
 
   // retry failed
   await page.$$eval('.files .link', (ls) => ls.find((l) => l.innerText === 'Retry').click());
