@@ -50,6 +50,8 @@ page.on('pageerror', (e) => consoleErrors.push('PAGEERROR ' + e.message));
 const shot = (n) => page.screenshot({ path: SHOTS + n + '.png' });
 const text = (sel) => page.$eval(sel, (e) => e.innerText).catch(() => null);
 const count = (sel) => page.$$eval(sel, (e) => e.length);
+// Select-all by keyboard: a triple-click can land as two clicks on a busy CI machine.
+const clearSearch = async () => { await page.click('#search-q'); await page.keyboard.down('Control'); await page.keyboard.press('a'); await page.keyboard.up('Control'); await page.keyboard.press('Backspace'); };
 const go = async (hash) => { await page.goto(APP + hash, { waitUntil: 'networkidle0' }); await sleep(300); };
 
 try {
@@ -66,7 +68,7 @@ try {
   await page.waitForSelector('.hit');
   check('example query runs a search', (await count('.hit')) > 0);
 
-  await page.click('#search-q', { clickCount: 3 });
+  await clearSearch();
   await page.type('#search-q', 'gradient descent');
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.querySelector('.hits-head')?.innerText.includes('gradient descent'));
@@ -202,12 +204,12 @@ try {
   check('"/" focuses the search box', await page.evaluate(() => document.activeElement?.id === 'search-q'));
 
   // empty + error
-  await page.click('#search-q', { clickCount: 3 });
+  await clearSearch();
   await page.type('#search-q', 'zzz');
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.querySelector('.empty h2')?.innerText.includes('Nothing found'));
   check('no-results state names the query', (await text('.empty h2')).includes('zzz'));
-  await page.click('#search-q', { clickCount: 3 });
+  await clearSearch();
   await page.type('#search-q', 'boom');
   await page.keyboard.press('Enter');
   await page.waitForSelector('.notice--error');
@@ -247,7 +249,7 @@ try {
   await page.click('.lt-panel .btn--primary');
   await page.waitForSelector('.lt-panel .notice--error');
   check('unsupported link explains', (await text('.lt-panel .notice--error')).includes("can't download"));
-  await page.click('.lt-input', { clickCount: 3 });
+  await page.click('.lt-input'); await page.keyboard.down('Control'); await page.keyboard.press('a'); await page.keyboard.up('Control');
   await page.type('.lt-input', 'https://www.youtube.com/watch?v=xyz');
   await page.click('.lt-panel .btn--primary');
   await page.waitForFunction(() => document.querySelector('.lt-downloads')?.innerText.includes('now indexing'), { timeout: 8000 });
