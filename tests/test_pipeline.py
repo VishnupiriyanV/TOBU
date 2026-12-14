@@ -348,3 +348,29 @@ def test_cancelled_language_switch_leaves_the_library_as_it_was(monkeypatch):
     db.set_setting("search_language", "multilingual")
     assert se.reencode_library(cancelled=lambda: True) is None
     assert written == [] and db.get_setting("semantic_index_model") is None
+
+
+def test_nvidia_card_without_cuda_libraries_downloads_them_first(monkeypatch, tmp_path):
+    import model_downloader as md
+    saved = dict(md._GPU)
+    monkeypatch.setitem(md.MODELS, "gpu_libs", dict(md.MODELS["gpu_libs"], path=str(tmp_path / "gpu")))
+    monkeypatch.setattr(md, "_load_cuda_libraries", lambda: False)
+    try:
+        md._GPU.clear()
+        md._GPU["card"] = True
+        monkeypatch.setattr(md, "_gpu_platform_tag", lambda: "win_amd64")
+        assert md.needs_gpu_libs() and md.needed_keys()[0] == "gpu_libs"
+        (tmp_path / "gpu").mkdir()
+        (tmp_path / "gpu" / "nvidia").mkdir()  # a half-finished download is not ready
+        assert not md.is_ready("gpu_libs")
+        (tmp_path / "gpu" / md.MARKER).write_text("done")
+        assert md.is_ready("gpu_libs")
+
+        monkeypatch.setattr(md, "_gpu_platform_tag", lambda: None)  # macOS: nothing to download
+        assert not md.needs_gpu_libs()
+        md._GPU["card"] = False  # no NVIDIA card: nothing to download
+        monkeypatch.setattr(md, "_gpu_platform_tag", lambda: "win_amd64")
+        assert not md.needs_gpu_libs() and "gpu_libs" not in md.needed_keys()
+    finally:
+        md._GPU.clear()
+        md._GPU.update(saved)

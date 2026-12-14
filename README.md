@@ -35,6 +35,8 @@ TOBU transcribes every lecture on your own machine, indexes the slides and notes
 - **Search by screenshot.** Paste or drop a screenshot of a slide to find when it was shown.
 - **Add lectures any way.** A course folder (watched for new files), single files, a link (YouTube, Vimeo, public Panopto), or record from the microphone. Video, audio (`.mp3 .m4a .wav`…), PDF, Markdown and text.
 - **Searchable while it indexes.** Each lecture becomes searchable in chunks as it is transcribed, with time left shown. Slides and notes go first.
+- **Lectures in other languages.** Settings → Search language → Any language switches to a multilingual model (50+ languages). The library is re-encoded from its stored text; nothing is transcribed again.
+- **Updates itself.** New versions download in the background and install when TOBU closes (Windows, Linux). On macOS, TOBU says when a new version is out.
 - **Private.** Every model runs locally. Nothing leaves your computer, and it works offline once the models are downloaded.
 
 ![The Library: courses, files and live indexing progress](docs/library.png)
@@ -196,7 +198,7 @@ source .venv/bin/activate
 pip install -r backend/search_and_index/requirements.txt
 ```
 
-> **NVIDIA GPU (optional):** also run `pip install nvidia-cublas-cu12 nvidia-cudnn-cu12`. TOBU finds these libraries itself and falls back to the CPU if they are missing.
+> **NVIDIA GPU (optional):** TOBU downloads the CUDA libraries it needs (cuBLAS 12, cuDNN 9; about 1.3 GB) the first time it sees an NVIDIA card, on Windows and Linux. You can also `pip install nvidia-cublas-cu12 nvidia-cudnn-cu12` yourself. Without them, transcription runs on the CPU.
 
 ### 3. Install Node Dependencies
 
@@ -243,7 +245,7 @@ npm run dist
 
 This builds the interface (`client/dist/`), bundles the engine with PyInstaller (`scripts/build_backend.py` → `dist/fastapi-server/`), and packages both with electron-builder into `release/`: an NSIS installer on Windows, a DMG on macOS, an AppImage on Linux. Models are not bundled; the app downloads them on first run.
 
-Pushing a version tag (`git tag v1.2.0 && git push --tags`) runs `.github/workflows/release.yml`, which builds all three on GitHub Actions and attaches them to a release. The builds are unsigned: Windows SmartScreen and macOS Gatekeeper will warn until signing certificates are added.
+Pushing a version tag (`git tag v1.2.0 && git push --tags`) runs `.github/workflows/release.yml`, which builds all three on GitHub Actions, checks that each built engine starts, indexes a note and finds it (`scripts/smoke_engine.py`), and attaches the installers and their update files (`latest*.yml`) to a release. Installed copies update from that release. Bump `version` in `package.json` before tagging. The builds are unsigned: Windows SmartScreen and macOS Gatekeeper will warn until signing certificates are added.
 
 ---
 
@@ -257,7 +259,7 @@ python -m pytest tests
 
 ### Interface walkthrough (no models needed)
 
-Runs the interface in Chrome against a fake backend and checks 84 behaviours. Both suites run on every push
+Runs the interface in Chrome against a fake backend and checks 86 behaviours. Both suites run on every push
 (`.github/workflows/test.yml`).
 
 ```bash

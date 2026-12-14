@@ -29,7 +29,7 @@ jobs:
           - os: windows-latest
             torch: https://download.pytorch.org/whl/cpu
             # No NVIDIA libraries: they take the package past the 2 GB the Windows installer
-            # tool (NSIS) can hold. Transcription runs on the CPU, as on Linux.
+            # tool (NSIS) can hold. A computer with an NVIDIA card downloads them on first run.
             gpu_libs: ""
             target: --win
           - os: macos-15            # Apple silicon
