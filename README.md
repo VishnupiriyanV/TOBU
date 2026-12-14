@@ -259,7 +259,7 @@ python -m pytest tests
 
 ### Interface walkthrough (no models needed)
 
-Runs the interface in Chrome against a fake backend and checks 86 behaviours. Both suites run on every push
+Runs the interface in Chrome against a fake backend and checks 104 behaviours. Both suites run on every push
 (`.github/workflows/test.yml`).
 
 ```bash

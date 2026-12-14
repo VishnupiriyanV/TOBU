@@ -195,3 +195,4 @@
 .search-views { display: flex; gap: var(--space-md); padding-left: var(--space-md); border-left: var(--rule-hair) solid var(--color-rule); }
 .hit-frame { width: 160px; aspect-ratio: 16 / 9; object-fit: cover; background: var(--color-ink); }
 .hit-missing { color: var(--color-error); }
+.search-examples .link { text-align: left; }

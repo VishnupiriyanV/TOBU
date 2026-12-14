@@ -76,6 +76,7 @@ function examplesFrom(folders) {
       .replace(/\b(slides?|notes?|recording|lecture|handout)\b/gi, '')
       .replace(/[_\s]+/g, ' ')
       .replace(/[^\p{L}\p{N}\s,'-]/gu, '')
+      .split(',')[0]
       .trim()
       .toLowerCase();
     const words = topic.split(' ').filter((w) => /\p{L}{3,}/u.test(w));
