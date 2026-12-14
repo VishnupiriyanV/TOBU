@@ -60,7 +60,8 @@
       "icon": "build-resources/icon.png",
       "target": "AppImage",
       "category": "Education",
-      "artifactName": "TOBU-${version}.${ext}"
+      "artifactName": "TOBU-${version}.${ext}",
+      "compression": "maximum"
     },
     "nsis": {
       "oneClick": false,
