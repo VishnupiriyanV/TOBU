@@ -1,0 +1,13 @@
+.settings {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--space-xl) var(--space-xl) var(--space-2xl);
+}
+.settings > * { max-width: 760px; }
+.settings h1 { color: var(--color-ink); margin-bottom: var(--space-lg); }
+.settings > * + * { margin-top: var(--space-md); }
+.settings .lt-setting:nth-of-type(2) { animation-delay: 70ms; }
+@media (max-width: 60rem) { .settings { padding: var(--space-lg) var(--space-md) var(--space-2xl); } }
+.settings-help { flex-direction: row; align-items: center; gap: var(--space-md); }
+.settings-help > div { flex: 1; }
+.settings .lt-setting:nth-of-type(3) { animation-delay: 140ms; }

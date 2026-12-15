@@ -1,0 +1,145 @@
+/* Library: courses as cards, each with its file table. */
+.library {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--space-xl) var(--space-xl) var(--space-2xl);
+}
+.library > * { max-width: 1040px; }
+.library > * + * { margin-top: var(--space-lg); }
+
+.library-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-md);
+  flex-wrap: wrap;
+}
+.library-head h1 { color: var(--color-ink); }
+.library-actions { display: flex; gap: var(--space-xs); }
+
+.library-lede { color: var(--color-muted); }
+
+/* Figures the library already knows: courses, files, hours */
+.library-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: var(--space-sm);
+  margin: var(--space-lg) 0 0;
+}
+.library-figures > div {
+  padding: var(--space-md);
+  border: var(--rule-hair) solid var(--color-rule);
+  border-radius: var(--radius-card);
+  background: var(--color-sheet);
+  animation: rise var(--dur-long) var(--ease-out) both;
+}
+.library-figures > div:nth-child(2) { animation-delay: 50ms; }
+.library-figures > div:nth-child(3) { animation-delay: 100ms; }
+.library-figures dt { color: var(--color-muted); font-size: var(--text-sm); }
+.library-figures dd { margin: var(--space-2xs) 0 0; color: var(--color-ink); font-size: var(--text-2xl); font-weight: 600; }
+
+/* ── A course: one card ── */
+.course {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: var(--space-md) var(--space-lg) var(--space-sm);
+  border: var(--rule-hair) solid var(--color-rule);
+  border-radius: var(--radius-card);
+  background: var(--color-sheet);
+  animation: rise var(--dur-long) var(--ease-out) both;
+}
+.library > .course { margin-top: var(--space-lg); }
+
+.course-head {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-md);
+}
+.course-title { flex: 1; min-width: 0; }
+.course-title h2 { font-size: var(--text-xl); color: var(--color-ink); }
+.course-title p {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.course-count { padding: 2px 10px; border-radius: 999px; background: var(--color-paper-2); color: var(--color-ink-2); font-size: var(--text-xs); font-weight: 550; white-space: nowrap; }
+.course-tools { display: flex; gap: var(--space-2xs); }
+.course-confirm { display: flex; align-items: center; gap: var(--space-xs); color: var(--color-ink); font-size: var(--text-sm); }
+
+/* ── The file table ── */
+.files { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.files th:nth-child(1) { width: auto; }
+.files th:nth-child(2) { width: 6rem; }
+.files th:nth-child(3) { width: 6.5rem; }
+.files th:nth-child(4) { width: 15rem; }
+.files th:nth-child(5) { width: 5.5rem; }
+.files th {
+  padding: var(--space-xs) var(--space-sm) var(--space-xs) 0;
+  border-bottom: var(--rule-hair) solid var(--color-rule-2);
+  color: var(--color-muted);
+  font: 600 var(--text-xs)/1.3 var(--font-body);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  text-align: left;
+  white-space: nowrap;
+}
+.files td {
+  padding: var(--space-xs) var(--space-sm) var(--space-xs) 0;
+  border-top: var(--rule-hair) solid var(--color-rule);
+  vertical-align: middle;
+}
+.files tbody tr { transition: background-color var(--dur-micro) var(--ease-out); }
+.files tbody tr:hover { background: var(--color-paper-2); }
+.files tbody tr:last-child td { border-bottom: 0; }
+.files td:first-child, .files th:first-child { padding-left: var(--space-xs); }
+
+.files-name { color: var(--color-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.files-error { display: block; color: var(--color-error); font-size: var(--text-sm); white-space: normal; }
+.files-kind { color: var(--color-muted); font-size: var(--text-sm); white-space: nowrap; }
+.files th.files-len { font-size: var(--text-xs); color: var(--color-muted); }
+.files .files-len { text-align: right; padding-right: var(--space-lg); color: var(--color-ink-2); font-size: var(--text-sm); white-space: nowrap; }
+.files-actions { text-align: right; white-space: nowrap; }
+/* Always visible: a new user has to see what a row can do */
+.files-actions .icon-btn { opacity: 0.6; }
+.files tr:hover .files-actions .icon-btn,
+.files-actions .icon-btn:focus-visible { opacity: 1; }
+
+/* State: a small badge, or a track while it works */
+.state { display: inline-flex; align-items: center; gap: var(--space-xs); color: var(--color-muted); font-size: var(--text-sm); white-space: nowrap; }
+.state--ok, .state--err { padding: 2px 10px; border-radius: 999px; font-size: var(--text-xs); font-weight: 600; }
+.state--ok { color: var(--color-success); background: color-mix(in oklab, var(--color-success) 12%, transparent); }
+.state--err { color: var(--color-error); background: color-mix(in oklab, var(--color-error) 10%, transparent); }
+.state--busy { color: var(--color-ink); }
+.state-track { width: 64px; }
+
+.library-skeleton-row { height: 2.2em; margin-top: var(--space-xs); }
+
+@media (max-width: 60rem) {
+  .library { padding: var(--space-lg) var(--space-md) var(--space-2xl); }
+  .files-kind, .files th:nth-child(2) { display: none; }
+}
+@media (max-width: 40rem) {
+  .files-len, .files th:nth-child(3) { display: none; }
+  .files th:nth-child(4) { width: 7.5rem; }
+  .course-head { flex-wrap: wrap; }
+  .library-figures > div { padding: 0 var(--space-md); }
+  .state-track { display: none; }
+}
+
+.files-actions .icon-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.library-head h1, .course-title h2 { text-wrap: balance; }
+@media (prefers-reduced-motion: reduce) { .state-track span, .files tbody tr, .files-actions .icon-btn { transition: none; } }
+
+.library-actions { flex-wrap: wrap; }
+.library.is-dropping { outline: 2px dashed var(--color-accent); outline-offset: -8px; background: var(--color-accent-soft); transition: background-color var(--dur-short) var(--ease-out); }
+.state-busy-cell { display: flex; flex-direction: column; gap: var(--space-3xs); }
+.state-eta { color: var(--color-muted); font-size: var(--text-xs); }
+.files-origin { display: block; color: var(--color-muted); font-size: var(--text-xs); }
+
+/* Inline "are you sure" for one file */
+.row-confirm { display: inline-flex; align-items: center; gap: var(--space-xs); font-size: var(--text-sm); color: var(--color-ink); white-space: normal; text-align: left; }
+.course-gone { display: flex; align-items: center; gap: var(--space-sm); margin-bottom: var(--space-sm); }
+.course-gone span:nth-child(2) { flex: 1; }

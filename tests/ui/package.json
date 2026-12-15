@@ -1,0 +1,7 @@
+{
+  "name": "tobu-ui-walkthrough",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node walkthrough.mjs" },
+  "devDependencies": { "puppeteer-core": "^24.0.0" }
+}

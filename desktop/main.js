@@ -1,6 +1,8 @@
-const { app, BrowserWindow, dialog } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } = require('electron');
+const fs = require('fs');
 const path = require('path');
-const { spawn } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
+const { startUpdates } = require('./updates');
 const http = require('http');
 
 // Determine if we are running in development or production mode
@@ -48,19 +50,34 @@ function startBackend() {
     // Spawn the backend process
     backendProcess = spawn(command, args, { cwd, stdio: 'inherit' });
 
-    backendProcess.on('error', (err) => {
-      console.error('Failed to start backend process:', err);
-      reject(err);
-    });
-
     // Health check polling settings
     let isReady = false;
+    let failed = false;
     let attempts = 0;
-    const maxAttempts = 120; // 120 attempts * 500ms = 60 seconds
+    // A first start after installing can be slow (antivirus scans every engine file).
+    const maxAttempts = 360; // 360 attempts * 500ms = 3 minutes
+
+    const fail = (err) => {
+      if (isReady || failed) return;
+      failed = true;
+      reject(err);
+    };
+
+    backendProcess.on('error', (err) => {
+      console.error('Failed to start backend process:', err);
+      fail(err);
+    });
+
+    // An engine that exits at once may have found one already serving (left over from
+    // a crash): the next health check decides.
+    let exitCode;
+    backendProcess.on('exit', (code) => { exitCode = code; });
 
     const checkHealth = () => {
+      if (failed) return;
       attempts++;
       const req = http.get('http://127.0.0.1:8000/api/v1/health', (res) => {
+        res.resume();
         if (res.statusCode === 200) {
           isReady = true;
           resolve();
@@ -77,12 +94,13 @@ function startBackend() {
     };
 
     const retryOrFail = () => {
-      if (!isReady) {
-        if (attempts >= maxAttempts) {
-          reject(new Error('Backend health check timed out after 60 seconds.'));
-        } else {
-          setTimeout(checkHealth, 500);
-        }
+      if (isReady || failed) return;
+      if (exitCode !== undefined) {
+        fail(new Error(`The engine stopped while starting (exit code ${exitCode}).`));
+      } else if (attempts >= maxAttempts) {
+        fail(new Error('The engine did not answer within 3 minutes.'));
+      } else {
+        setTimeout(checkHealth, 500);
       }
     };
 
@@ -91,12 +109,36 @@ function startBackend() {
   });
 }
 
+let backendReady = false;
+
+// The theme picked in Settings, remembered here too so the next start-up page and the
+// window background match it before the app has loaded.
+const THEMES = ['system', 'light', 'dark'];
+const themeFile = () => path.join(app.getPath('userData'), 'appearance.json');
+function loadTheme() {
+  try {
+    const t = JSON.parse(fs.readFileSync(themeFile(), 'utf8')).theme;
+    if (THEMES.includes(t)) nativeTheme.themeSource = t;
+  } catch { /* first start: follow the system */ }
+}
+const windowBackground = () => (nativeTheme.shouldUseDarkColors ? '#1c1410' : '#faf6f2');
+
+ipcMain.on('appearance:theme', (_event, theme) => {
+  if (!THEMES.includes(theme) || nativeTheme.themeSource === theme) return;
+  nativeTheme.themeSource = theme;
+  try { fs.writeFileSync(themeFile(), JSON.stringify({ theme })); } catch { /* not fatal */ }
+  mainWindow?.setBackgroundColor(windowBackground());
+});
+
+// The window opens at once with a "Starting TOBU" page, so a double-click always shows
+// something; the app itself loads once the engine answers.
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1200,
     height: 800,
     icon: path.join(__dirname, '..', 'build', 'icon.ico'),
     autoHideMenuBar: true,
+    backgroundColor: windowBackground(),
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
@@ -104,6 +146,16 @@ function createWindow() {
     },
   });
 
+  if (backendReady) loadApp();
+  else mainWindow.loadFile(path.join(__dirname, 'starting.html'));
+
+  mainWindow.on('closed', () => {
+    mainWindow = null;
+  });
+}
+
+function loadApp() {
+  if (!mainWindow) return;
   if (isDev) {
     // Development: Load Vite dev server
     mainWindow.loadURL('http://localhost:5173');
@@ -112,43 +164,97 @@ function createWindow() {
     // Production: Load the built React app
     mainWindow.loadFile(path.join(__dirname, '..', 'client', 'dist', 'index.html'));
   }
+}
 
-  mainWindow.on('closed', () => {
-    mainWindow = null;
+// Native pickers: they open in front of the window on every platform,
+// unlike the backend's tkinter dialog.
+const MEDIA_FILTER = {
+  name: 'Lectures, slides and notes',
+  extensions: ['mp4', 'mkv', 'mov', 'webm', 'avi', 'm4v', 'mp3', 'm4a', 'wav', 'ogg', 'opus', 'flac', 'aac', 'pdf', 'md', 'txt'],
+};
+
+ipcMain.handle('dialog:pick-folder', async () => {
+  const result = await dialog.showOpenDialog(mainWindow, { title: 'Choose a course folder', properties: ['openDirectory'] });
+  return result.canceled ? '' : result.filePaths[0];
+});
+
+ipcMain.handle('dialog:pick-files', async () => {
+  const result = await dialog.showOpenDialog(mainWindow, { title: 'Add files', properties: ['openFile', 'multiSelections'], filters: [MEDIA_FILTER] });
+  return result.canceled ? [] : result.filePaths;
+});
+
+ipcMain.handle('shell:open-external', async (_event, url) => {
+  // Only web links (a lecture's original page); never local paths or other schemes.
+  if (typeof url === 'string' && /^https?:\/\//i.test(url)) await shell.openExternal(url);
+});
+
+// One TOBU at a time: a second launch (an impatient double-click) brings the first forward.
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (!mainWindow) return;
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.focus();
   });
 }
 
-app.whenReady().then(async () => {
+let updatesStarted = false;
+
+async function boot() {
   try {
     await startBackend();
-    createWindow();
-
-    app.on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0) {
-        createWindow();
-      }
-    });
-  } catch (error) {
-    dialog.showErrorBox('Backend Error', `Failed to start the backend server:\n\n${error.message}`);
-    if (backendProcess && !backendProcess.killed) {
-      backendProcess.kill();
+    backendReady = true;
+    loadApp();
+    if (!updatesStarted) {
+      updatesStarted = true;
+      startUpdates({ getWindow: () => mainWindow, beforeInstall: stopBackend });
     }
+  } catch (error) {
+    stopBackend();
+    const { response } = await dialog.showMessageBox(mainWindow, {
+      type: 'error',
+      title: 'TOBU could not start',
+      message: 'TOBU’s search engine did not start.',
+      detail: `${error.message}\n\nTry again. If it keeps happening, restart the computer, then reinstall TOBU if that does not help. Your library is kept either way.`,
+      buttons: ['Try again', 'Quit'],
+      defaultId: 0,
+      cancelId: 1,
+    });
+    if (response === 0) return boot();
     app.quit();
   }
+}
+
+app.whenReady().then(() => {
+  if (!gotLock) return;
+  loadTheme();
+  createWindow();
+  boot();
+
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) {
+      createWindow();
+    }
+  });
 });
 
-// Cleanly terminate backend process when the app quits
-app.on('will-quit', () => {
-  if (backendProcess && !backendProcess.killed) {
+// Stops the engine. On Windows this waits until it has exited: an update's installer
+// replaces the engine's files right after TOBU quits, and Windows locks a running file.
+function stopBackend() {
+  if (backendProcess && !backendProcess.killed && backendProcess.exitCode === null) {
     console.log('Terminating backend process...');
     if (process.platform === 'win32') {
-      // Use taskkill to kill process tree on Windows to prevent orphaned uvicorn workers
-      spawn('taskkill', ['/pid', backendProcess.pid, '/f', '/t']);
+      // taskkill /t ends the whole process tree, so no uvicorn worker is left behind
+      spawnSync('taskkill', ['/pid', String(backendProcess.pid), '/f', '/t']);
     } else {
       backendProcess.kill('SIGTERM');
     }
   }
-});
+}
+
+app.on('will-quit', stopBackend);
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {

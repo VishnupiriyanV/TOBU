@@ -1,0 +1,118 @@
+/* Design tokens: the red panda's coat. Every colour in the app comes from here.
+ *   bark   the dark legs and belly: the app's frame (top bar), in both themes
+ *   rust   the coat: the main action, selection, focus
+ *   cream  the face mask and the tail's light rings
+ *   bamboo where it lives: "ready"
+ * Theme:  <html data-theme="light|dark">   (set before first paint by index.html; "system" resolved there)
+ * Accent: <html data-accent="rust|bamboo|berry|snow">
+ * Text:   <html data-text="s|m|l">
+ * Reading font for passages and transcripts: <html data-reading="sans|serif"> */
+:root {
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px; --space-4xl: 144px;
+  --text-xs: 0.75rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.125rem; --text-xl: 1.3125rem; --text-2xl: 1.5rem; --text-3xl: 1.875rem;
+  --text-display-s: 1.3125rem; --text-display: 1.5rem; --text-section: 1.125rem; --text-title: 1rem; --text-lead: 1rem;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-in: cubic-bezier(0.7, 0, 0.84, 0); --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --dur-micro: 120ms; --dur-short: 200ms; --dur-long: 360ms;
+  --container: 1440px; --gutter: 64px; --gap-columns: 32px; --section-gap-s: 120px; --section-gap: 144px; --section-gap-l: 176px;
+  --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500; --z-tooltip: 600;
+
+  /* Lexend: drawn to reduce visual stress when reading, which is what revising is */
+  --font-sans: "Lexend Variable", "Lexend", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: "Newsreader Variable", "Newsreader", ui-serif, Georgia, serif;
+  --font-display: var(--font-sans);
+  --font-body: var(--font-sans);
+  --font-reading: var(--font-sans);
+  --font-outlier: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace; /* timestamps and figures only */
+
+  --radius-card: 14px; --radius-pill: 999px; --radius-control: 10px;
+  --rule-hair: 1px; --rule-bar: 2px;
+  --tracking-display: -0.02em; --display-weight: 600;
+  --control-h: 38px;
+
+  /* The tail's rings: fixed in both themes, like the animal */
+  --tail-rust: oklch(60% 0.16 42);
+  --tail-cream: oklch(92% 0.035 75);
+  --tail-ring: 9px;
+}
+
+/* ── Light: daylight, a library or a lecture hall ── */
+:root, [data-theme="light"] {
+  color-scheme: light;
+  --color-paper: oklch(97.6% 0.006 60);     /* app background */
+  --color-paper-2: oklch(95% 0.008 58);     /* hover, quiet fills */
+  --color-paper-3: oklch(91% 0.011 55);     /* pressed, tracks, skeletons */
+  --color-sheet: oklch(99.6% 0.002 60);     /* raised surfaces: preview, cards, inputs */
+  --color-ink: oklch(24% 0.025 40);         /* bark-tinted text */
+  --color-ink-2: oklch(34% 0.022 40);
+  --color-muted: oklch(50% 0.02 45);
+  --color-rule: oklch(91% 0.01 55);
+  --color-rule-2: oklch(84% 0.014 50);
+  --color-error: oklch(50% 0.19 25);
+  --color-success: oklch(47% 0.12 138);     /* bamboo, dark enough for text */
+  --color-mark: oklch(91% 0.06 55);         /* matched words: a rust wash */
+  --color-shell: oklch(23% 0.028 40);       /* bark */
+  --color-shell-2: oklch(30% 0.03 40);
+  --color-shell-ink: oklch(95% 0.02 75);
+  --color-shell-muted: oklch(76% 0.03 60);
+  --shadow-card: 0 1px 2px oklch(24% 0.03 40 / 0.06), 0 6px 20px oklch(24% 0.03 40 / 0.07);
+  --shadow-pop: 0 12px 40px oklch(24% 0.03 40 / 0.22);
+  --scrim: oklch(20% 0.03 40 / 0.5);
+}
+
+/* ── Dark: revising at night ── */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --color-paper: oklch(17.5% 0.014 40);
+  --color-paper-2: oklch(21.5% 0.016 40);
+  --color-paper-3: oklch(26.5% 0.018 40);
+  --color-sheet: oklch(20.5% 0.016 40);
+  --color-ink: oklch(94.5% 0.012 70);
+  --color-ink-2: oklch(86% 0.014 65);
+  --color-muted: oklch(71% 0.018 60);
+  --color-rule: oklch(27% 0.016 40);
+  --color-rule-2: oklch(35% 0.018 40);
+  --color-error: oklch(72% 0.16 28);
+  --color-success: oklch(76% 0.13 138);
+  --color-mark: oklch(38% 0.08 45);
+  --color-shell: oklch(13% 0.012 40);
+  --color-shell-2: oklch(20% 0.016 40);
+  --color-shell-ink: oklch(94% 0.02 75);
+  --color-shell-muted: oklch(72% 0.025 60);
+  --shadow-card: 0 1px 2px oklch(0% 0 0 / 0.35), 0 6px 20px oklch(0% 0 0 / 0.28);
+  --shadow-pop: 0 12px 40px oklch(0% 0 0 / 0.55);
+  --scrim: oklch(5% 0.01 40 / 0.65);
+  --tail-cream: oklch(84% 0.04 75);
+}
+
+/* ── Accents: the coat colour by default; three others from the panda's world ── */
+:root, [data-accent="rust"] {
+  --color-accent: oklch(52% 0.155 40); --color-accent-2: oklch(46% 0.145 38); --color-accent-ink: oklch(99% 0.005 75);
+  --color-accent-soft: oklch(94.5% 0.03 50);
+}
+[data-accent="bamboo"] {
+  --color-accent: oklch(48% 0.12 140); --color-accent-2: oklch(42% 0.11 140); --color-accent-ink: oklch(99% 0.005 75);
+  --color-accent-soft: oklch(94.5% 0.035 135);
+}
+[data-accent="berry"] {
+  --color-accent: oklch(48% 0.16 0); --color-accent-2: oklch(42% 0.15 0); --color-accent-ink: oklch(99% 0.005 75);
+  --color-accent-soft: oklch(94.5% 0.03 0);
+}
+[data-accent="snow"] {
+  --color-accent: oklch(48% 0.09 245); --color-accent-2: oklch(42% 0.09 245); --color-accent-ink: oklch(99% 0.005 75);
+  --color-accent-soft: oklch(94.5% 0.025 245);
+}
+/* On dark, accents get lighter so they read against the background, with dark text on them */
+[data-theme="dark"] { --color-accent: oklch(71% 0.15 45); --color-accent-2: oklch(77% 0.13 50); --color-accent-ink: oklch(18% 0.03 40); --color-accent-soft: oklch(29% 0.06 40); }
+[data-theme="dark"][data-accent="bamboo"] { --color-accent: oklch(75% 0.13 138); --color-accent-2: oklch(81% 0.11 138); --color-accent-ink: oklch(18% 0.03 140); --color-accent-soft: oklch(29% 0.05 140); }
+[data-theme="dark"][data-accent="berry"] { --color-accent: oklch(72% 0.14 5); --color-accent-2: oklch(78% 0.12 5); --color-accent-ink: oklch(18% 0.03 0); --color-accent-soft: oklch(29% 0.06 0); }
+[data-theme="dark"][data-accent="snow"] { --color-accent: oklch(75% 0.08 240); --color-accent-2: oklch(81% 0.07 240); --color-accent-ink: oklch(18% 0.03 245); --color-accent-soft: oklch(29% 0.04 245); }
+:root { --color-focus: var(--color-accent); }
+
+/* ── Text size: Lexend runs wide, so medium is 15px ── */
+html[data-text="s"] { font-size: 14px; }
+html, html[data-text="m"] { font-size: 15px; }
+html[data-text="l"] { font-size: 17px; }
+
+/* ── Reading font for passages and transcripts ── */
+[data-reading="serif"] { --font-reading: var(--font-serif); }

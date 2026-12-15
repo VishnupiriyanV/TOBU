@@ -14,18 +14,23 @@ datas_list += collect_data_files('sentence_transformers')
 datas_list += collect_data_files('torch')
 datas_list += collect_data_files('transformers')
 datas_list += collect_data_files('tokenizers')
+datas_list += collect_data_files('kernels')  # transformers imports it; reads python_depends.json at import
 datas_list += collect_data_files('lancedb')
 datas_list += collect_data_files('pyarrow')
 datas_list += collect_data_files('cv2')
+# FFmpeg ships inside imageio-ffmpeg, so students need not install it
+datas_list += collect_data_files('imageio_ffmpeg', include_py_files=False)
+# OCR models (ONNX) for reading slides and code off the screen
+datas_list += collect_data_files('rapidocr_onnxruntime')
+datas_list += collect_data_files('yt_dlp')
 
-# Collect models directory if it exists
-if os.path.exists('models'):
-    datas_list.append(('models', 'models'))
+# Models are not bundled: onboarding downloads the ones this computer needs.
 
 # --- GPU DEPENDENCY COLLECTION ---
 # Automate inclusion of NVIDIA GPU dependencies (cuBLAS and cuDNN)
 # This implements the logic from GPU_TRANSCRIBTION_TEMPORARY_FIX.md automatically
 binaries_list = collect_dynamic_libs('ctranslate2')
+binaries_list += collect_dynamic_libs('onnxruntime')
 
 for pkg_name in ['nvidia.cublas', 'nvidia.cudnn']:
     try:
@@ -37,10 +42,17 @@ for pkg_name in ['nvidia.cublas', 'nvidia.cudnn']:
             bin_dir = os.path.join(pkg_root, 'bin')
             if os.path.exists(bin_dir):
                 for f in os.listdir(bin_dir):
-                    if f.endswith('.dll'):
-                        dll_path = os.path.join(bin_dir, f)
-                        # Place directly in the root distribution folder
-                        binaries_list.append((dll_path, '.'))
+                    if f.endswith('.dll'):  # Windows: next to the executable
+                        binaries_list.append((os.path.join(bin_dir, f), '.'))
+                        print(f"[TOBU BUILD] Found GPU dependency: {f}")
+            # Linux: CUDA 12 libraries for CTranslate2 (PyTorch may bring a different CUDA).
+            # model_downloader._load_cuda_libraries preloads them from _internal/nvidia/<pkg>/lib.
+            lib_dir = os.path.join(pkg_root, 'lib')
+            if os.name != 'nt' and os.path.isdir(lib_dir):
+                dest = os.path.join('nvidia', pkg_name.split('.')[1], 'lib')
+                for f in os.listdir(lib_dir):
+                    if '.so' in f and not f.startswith('libnvblas'):
+                        binaries_list.append((os.path.join(lib_dir, f), dest))
                         print(f"[TOBU BUILD] Found GPU dependency: {f}")
     except (Exception, ImportError) as e:
         print(f"[TOBU BUILD] Warning: Could not collect {pkg_name} DLLs: {e}")
@@ -79,7 +91,6 @@ a = Analysis(
         'pydantic_core',
         'sqlite3',
         'watchdog',
-        'python-multipart',
         
         # Heavy ML & Processing Libraries
         'sentence_transformers', 
@@ -93,15 +104,18 @@ a = Analysis(
         'numpy',
         'pandas',
         'pyarrow',
-        'chromadb',
-        'chromadb.api',
-        'chromadb.db.impl',
-        'hnswlib',
+        'huggingface_hub',
+        'imageio_ffmpeg',
+        'rapidocr_onnxruntime',
+        'onnxruntime',
+        'yt_dlp',
+        'multipart',
+        'python_multipart',
         
         # Media & Documents
         'PIL', 
         'cv2', 
-        'fitz', # PyMuPDF
+        'fitz', 'pymupdf',  # PyMuPDF
         'frontmatter',
         
         # Internal Backend modules
@@ -112,7 +126,14 @@ a = Analysis(
         'backend.search_and_index.visual_engine',
         'backend.search_and_index.semantic_engine',
         'backend.search_and_index.document_engine',
-        'backend.search_and_index.api_app'
+        'backend.search_and_index.api_app',
+        'backend.search_and_index.api_routes_study',
+        'backend.search_and_index.model_downloader',
+        'backend.search_and_index.ocr',
+        'backend.search_and_index.slide_links',
+        'backend.search_and_index.sources',
+        'backend.search_and_index.study',
+        'backend.search_and_index.vocabulary',
     ],
     hookspath=[],
     hooksconfig={},

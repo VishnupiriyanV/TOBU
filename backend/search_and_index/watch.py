@@ -1,17 +1,17 @@
 from watchdog.observers import Observer
 from watchdog.events import FileSystemEventHandler
 if __package__:
-    from backend.search_and_index.sql_database import initialize_db, delete_file_records, enqueue_job, cancel_jobs_for_path
+    from backend.search_and_index.sql_database import initialize_db, delete_file_records, enqueue_job, cancel_jobs_for_path, SUPPORTED_EXTS, _source_type_for, course_files
     from backend.search_and_index.runtime_service import worker_loop
 else:
-    from sql_database import initialize_db, delete_file_records, enqueue_job, cancel_jobs_for_path
+    from sql_database import initialize_db, delete_file_records, enqueue_job, cancel_jobs_for_path, SUPPORTED_EXTS, _source_type_for, course_files
     from runtime_service import worker_loop
 import os
 import time
 import threading
 import argparse
 
-SUPPORTED_EXTENSIONS = {".mp4", ".mkv", ".avi", ".mov", ".webm", ".pdf", ".md", ".txt"}
+SUPPORTED_EXTENSIONS = SUPPORTED_EXTS
 TEMP_SUFFIXES = (".tmp", ".part", ".partial", ".crdownload", ".swp", ".swx", "~")
 TEMP_NAMES = {"thumbs.db", ".ds_store"}
 
@@ -119,11 +119,7 @@ class FileHandler(FileSystemEventHandler):
             return
 
         ext = os.path.splitext(path)[1].lower()
-        source_type = {
-            ".pdf": "pdf",
-            ".md": "note",
-            ".txt": "note",
-        }.get(ext, "video")
+        source_type = _source_type_for(path)
 
         job_id, created = enqueue_job(path, source_type=source_type)
         if created:
@@ -131,22 +127,11 @@ class FileHandler(FileSystemEventHandler):
 
 
 def initial_scan(folder):
-    for root, _, files in os.walk(folder):
-        for f in files:
-            path = os.path.join(root, f)
-            ext = os.path.splitext(path)[1].lower()
-            if ext in SUPPORTED_EXTENSIONS:
-                if not os.path.exists(path):
-                    continue
-                source_type = {
-                    ".pdf": "pdf",
-                    ".md": "note",
-                    ".txt": "note",
-                }.get(ext, "video")
-                try:
-                    enqueue_job(path, source_type=source_type)
-                except Exception as e:
-                    print(f"Error queueing {path}: {e}")
+    for path in course_files(folder):
+        try:
+            enqueue_job(path, source_type=_source_type_for(path))
+        except Exception as e:
+            print(f"Error queueing {path}: {e}")
 
 
 def start_watcher(folder):

@@ -1,37 +1,38 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Outlet } from 'react-router-dom';
-import Sidebar from './Sidebar';
-import ExplorerPanel from './ExplorerPanel';
-import MediaPlayerPanel from './MediaPlayerPanel';
-import Header from './Header';
-import Footer from './Footer';
+import Tour from './Tour';
+import { tourSeen } from '../lib/tour';
+import TopBar from './TopBar';
+import useLibrary from '../lib/useLibrary';
+import { RecordingProvider } from '../lib/recording';
 import './Layout.css';
 
-export default function Layout() {
-  const [isExplorerOpen, setIsExplorerOpen] = useState(true);
-  const [activeMediaFile, setActiveMediaFile] = useState(null);
+export default function Layout({ tourAllowed = true }) {
+  const library = useLibrary();
+  const ready = library.stats.ready;
+  const [touring, setTouring] = useState(false);
+
+  // First run: once onboarding is done and something is searchable, show the tour once
+  const [autoTour, setAutoTour] = useState(false);
+  if (!autoTour && tourAllowed && ready > 0 && !tourSeen()) {
+    setAutoTour(true);
+    setTouring(true);
+  }
+  useEffect(() => {
+    const replay = () => setTouring(true);
+    window.addEventListener('tobu:tour', replay);
+    return () => window.removeEventListener('tobu:tour', replay);
+  }, []);
+
   return (
-    <div className="app-shell">
-      <Sidebar 
-        onToggleExplorer={() => setIsExplorerOpen(!isExplorerOpen)}
-        isExplorerOpen={isExplorerOpen}
-      />
-      <ExplorerPanel 
-        isOpen={isExplorerOpen} 
-        onSelectMedia={setActiveMediaFile} 
-        activeMediaFile={activeMediaFile} 
-      />
-      <div className="app-main">
-        <Header />
+    <RecordingProvider onSaved={library.refresh}>
+      <div className="app-shell">
+        <TopBar library={library} />
         <main className="app-content">
-          <Outlet />
+          <Outlet context={library} />
         </main>
-        <Footer />
+        {touring && <Tour onClose={() => setTouring(false)} />}
       </div>
-      <MediaPlayerPanel 
-        file={activeMediaFile} 
-        onClose={() => setActiveMediaFile(null)} 
-      />
-    </div>
+    </RecordingProvider>
   );
 }

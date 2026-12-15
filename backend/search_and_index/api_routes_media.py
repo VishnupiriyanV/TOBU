@@ -42,6 +42,12 @@ async def serve_file(file_path: str = Query(..., description="Absolute or relati
         except ValueError:
             continue
             
+    # Anything TOBU has indexed (or queued) may be served, wherever it lives.
+    # Without this, files added via "Add folder" outside watch/ could not be played.
+    if not is_allowed:
+        from backend.search_and_index import sql_database
+        is_allowed = sql_database.is_known_path(str(resolved_path)) or sql_database.is_known_path(decoded_path)
+
     if not is_allowed:
         raise HTTPException(status_code=403, detail="Forbidden: Path not in allowed directories")
         
@@ -80,6 +86,12 @@ async def open_media_native(payload: OpenMediaRequest):
         except ValueError:
             continue
             
+    # Anything TOBU has indexed (or queued) may be served, wherever it lives.
+    # Without this, files added via "Add folder" outside watch/ could not be played.
+    if not is_allowed:
+        from backend.search_and_index import sql_database
+        is_allowed = sql_database.is_known_path(str(resolved_path)) or sql_database.is_known_path(decoded_path)
+
     if not is_allowed:
         raise HTTPException(status_code=403, detail="Forbidden: Path not in allowed directories")
         

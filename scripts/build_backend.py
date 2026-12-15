@@ -1,32 +1,28 @@
+"""Builds the TOBU engine (FastAPI backend) into dist/fastapi-server with PyInstaller.
+
+electron-builder then copies that folder into the installer (package.json: extraResources).
+Models are not bundled: the app downloads the ones a computer needs on first run.
+
+    python scripts/build_backend.py
+"""
 import os
 import subprocess
 import sys
 
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+
+
 def main():
-    print("Building TOBU Backend with PyInstaller using tobu-server.spec...")
+    cmd = [sys.executable, "-m", "PyInstaller", "tobu-server.spec", "--noconfirm", "--clean",
+           "--distpath", "dist", "--workpath", os.path.join("build", "pyinstaller")]
+    print(" ".join(cmd), flush=True)
+    env = dict(os.environ, PYTHONPATH=ROOT + os.pathsep + os.environ.get("PYTHONPATH", ""))
+    subprocess.run(cmd, cwd=ROOT, env=env, check=True)
+    exe = os.path.join(ROOT, "dist", "fastapi-server", "fastapi-server" + (".exe" if os.name == "nt" else ""))
+    if not os.path.exists(exe):
+        sys.exit(f"Build finished but {exe} is missing")
+    print(f"Built {exe}")
 
-    project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-    spec_path = os.path.join(project_root, "tobu-server.spec")
-
-    if not os.path.exists(spec_path):
-        print(f"Error: {spec_path} not found!")
-        sys.exit(1)
-
-    args = [
-        sys.executable,
-        "-m", "PyInstaller",
-        "--noconfirm",
-        spec_path
-    ]
-
-    print("Running command:", " ".join(args))
-    env = os.environ.copy()
-    # Ensure project root is in PYTHONPATH
-    env["PYTHONPATH"] = project_root + os.pathsep + env.get("PYTHONPATH", "")
-    
-    subprocess.check_call(args, cwd=project_root, env=env)
-    print("Build complete!")
 
 if __name__ == "__main__":
     main()
-

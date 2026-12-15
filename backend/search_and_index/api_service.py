@@ -35,8 +35,29 @@ def normalize_result_item(item: Dict[Any, Any]) -> Dict[str, Any]:
         "semantic_rank": item.get("semantic_rank"),
         "keyword_rank": item.get("keyword_rank"),
         "source_type": item.get("source_type"),
-        "added_at": item.get("added_at")
+        "added_at": item.get("added_at"),
+        "match_kind": item.get("match_kind") or "text",
+        "has_thumbnail": bool(item.get("thumbnail")),
+        "thumbnail": item.get("thumbnail"),
+        "similarity": item.get("similarity"),
+        "origin_url": item.get("origin_url"),
+        "passage": item.get("passage"),
+        "passage_start": item.get("passage_start"),
+        "also_shown": bool(item.get("also_shown")),
+        "screen_text": item.get("screen_text"),
+        "missing": bool(item.get("file_path")) and not os.path.exists(item["file_path"]),
     }
+
+# Semantic similarity below this is "related", not "about it". Calibrated on real lectures.
+CONFIDENT_SIMILARITY = 0.45
+
+
+def is_confident(item: Dict[str, Any]) -> bool:
+    """A hit worth showing on a topic timeline: exact words, or close in meaning."""
+    by = item.get("matched_by") or []
+    if "keyword" in by or "screen" in by:
+        return True
+    return (item.get("similarity") or 0) >= CONFIDENT_SIMILARITY
 
 def health_status() -> Dict[str, str]:
     try:
@@ -69,7 +90,8 @@ def search_hybrid(payload: Any) -> List[Dict[str, Any]]:
         folders=payload.folders,
         date_from=payload.date_from,
         date_to=payload.date_to,
-        min_score=payload.min_score
+        min_score=payload.min_score,
+        signals=payload.signals,
     )
     return [normalize_result_item(r) for r in raw_results]
 
@@ -85,23 +107,25 @@ def search_keyword(query: str) -> List[Dict[str, Any]]:
     return [normalize_result_item(r) for r in results]
 
 def ingest_file(file_path: str, source_type: Optional[str] = None, max_retries: int = 3) -> Dict[str, Any]:
+    source_type = source_type or sql_database._source_type_for(file_path)
     job_id, created = sql_database.enqueue_job(file_path, source_type, max_retries)
     return {"job_id": job_id, "created": created}
 
 def ingest_folder(folder_path: str, recursive: bool = True) -> Dict[str, int]:
-    supported_exts = {".mp4", ".mkv", ".avi", ".mov", ".webm", ".pdf", ".md", ".txt"}
+    folder_path = os.path.abspath(folder_path)
+    sql_database.add_course_folder(folder_path)
+    try:
+        from backend.search_and_index.api_app import watch_course_folder
+        watch_course_folder(folder_path)
+    except Exception as e:  # watching is a convenience; indexing still works without it
+        print(f"[TOBU] Could not watch {folder_path}: {e}")
     queued_count = 0
     skipped_count = 0
-    
-    for root, _, files in os.walk(folder_path):
-        if not recursive and root != folder_path:
-            continue
-        for file in files:
-            if os.path.splitext(file)[1].lower() in supported_exts:
-                _, created = sql_database.enqueue_job(os.path.join(root, file))
-                if created: queued_count += 1
-                else: skipped_count += 1
-    
+    for path in sql_database.course_files(folder_path, recursive=recursive):
+        _, created = sql_database.enqueue_job(path, sql_database._source_type_for(path))
+        if created: queued_count += 1
+        else: skipped_count += 1
+
     return {"queued": queued_count, "skipped_duplicates": skipped_count}
 
 def reindex_file(file_path: str) -> Dict[str, Any]:
@@ -148,3 +172,7 @@ def get_app_setting(key: str, default: Any = None) -> Any:
 
 def set_app_setting(key: str, value: Any):
     sql_database.set_setting(key, value)
+
+
+def get_library() -> List[Dict[str, Any]]:
+    return sql_database.list_library()
