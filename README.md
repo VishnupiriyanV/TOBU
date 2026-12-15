@@ -503,6 +503,7 @@ TOBU is built on the shoulders of outstanding open-source projects:
 | [**sentence-transformers**](https://github.com/UKPLab/sentence-transformers) by UKPLab | MiniLM semantic embeddings + CLIP visual embeddings |
 | [**LanceDB**](https://github.com/lancedb/lancedb) | Embedded vector database for semantic search |
 | [**FastAPI**](https://github.com/tiangolo/fastapi) by Sebastián Ramírez | High-performance async API framework |
+| ["Red panda face"](https://commons.wikimedia.org/wiki/File:Red_panda.svg) by revzack (Openclipart) | The mascot and app icon; public domain (CC0 1.0) |
 | [**Uvicorn**](https://github.com/encode/uvicorn) | ASGI server |
 | [**ffmpeg-python**](https://github.com/kkroening/ffmpeg-python) | Python bindings for FFmpeg |
 | [**PyMuPDF (fitz)**](https://github.com/pymupdf/PyMuPDF) | PDF text extraction |
