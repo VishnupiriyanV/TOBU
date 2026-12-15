@@ -1,6 +1,6 @@
 {
   "name": "tobu",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "TOBU: search your lecture recordings, slides and notes, offline",
   "author": "VishnupiriyanV",
   "main": "desktop/main.js",
