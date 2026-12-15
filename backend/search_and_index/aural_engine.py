@@ -40,8 +40,28 @@ def ffmpeg_exe():
 _WHISPER = {"model": None, "key": None, "device": None, "gpu_failed": False}
 
 
-def _load(path, device):
+def _whisper_model_class():
+    """faster-whisper imports PyAV when it loads, but only uses it to decode files, and
+    TOBU passes it samples decoded by FFmpeg (_read_wav). The packaged app leaves PyAV
+    out (it carries a second copy of FFmpeg's libraries), so a placeholder stands in
+    while faster-whisper loads and is removed again, so other libraries still see that
+    PyAV is not installed."""
+    try:
+        import av  # noqa: F401  (installed in development)
+    except ImportError:
+        import types
+        sys.modules["av"] = types.ModuleType("av")
+        try:
+            from faster_whisper import WhisperModel
+        finally:
+            sys.modules.pop("av", None)
+        return WhisperModel
     from faster_whisper import WhisperModel
+    return WhisperModel
+
+
+def _load(path, device):
+    WhisperModel = _whisper_model_class()
     compute = "int8_float16" if device == "cuda" else "int8"
     return WhisperModel(path, device=device, compute_type=compute)
 

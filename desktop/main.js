@@ -48,7 +48,13 @@ function startBackend() {
     console.log(`Starting backend: ${command} ${args.join(' ')}`);
     
     // Spawn the backend process
-    backendProcess = spawn(command, args, { cwd, stdio: 'inherit' });
+    // stdin is a pipe the engine watches: if TOBU dies without stopping it (a crash,
+    // kill -9), the pipe closes and the engine exits instead of holding port 8000
+    backendProcess = spawn(command, args, {
+      cwd,
+      stdio: ['pipe', 'inherit', 'inherit'],
+      env: { ...process.env, TOBU_EXIT_WITH_PARENT: '1' },
+    });
 
     // Health check polling settings
     let isReady = false;
@@ -255,6 +261,11 @@ function stopBackend() {
 }
 
 app.on('will-quit', stopBackend);
+
+// Logout, shutdown, `kill` or Ctrl+C: quit properly so will-quit stops the engine
+for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP']) {
+  process.on(signal, () => app.quit());
+}
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
